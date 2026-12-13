@@ -562,8 +562,8 @@ export const PEACENET_SOCIAL_CHANNELS: SocialChannel[] = [
   {
     id: 'instagram',
     name: 'Instagram',
-    handle: '@peacenetkenya',
-    url: 'https://www.instagram.com/peacenetkenya/',
+    handle: '@bestofpeacenet_kenya',
+    url: 'https://www.instagram.com/bestofpeacenet_kenya?gwpx=OW0wOGx3Z3kwdXVp',
     tagline: 'Visual stories from Rift Valley, Coast & Northern Kenya peacebuilders',
     description:
       'Photojournalism and short reels celebrating women peacebuilders, youth cooperatives, shared water corridors, and community dialogue circles.',
@@ -625,7 +625,7 @@ export const PEACENET_SOCIAL_POSTS: SocialPost[] = [
   {
     id: 'soc_ig_01',
     platform: 'instagram',
-    handle: '@peacenetkenya',
+    handle: '@bestofpeacenet_kenya',
     publishedLabel: '1 day ago · Tana River',
     county: 'Tana River',
     headline: '14 Riverbank Access Corridors Standing Strong in Garsen Ward',
@@ -637,7 +637,7 @@ export const PEACENET_SOCIAL_POSTS: SocialPost[] = [
   {
     id: 'soc_ig_02',
     platform: 'instagram',
-    handle: '@peacenetkenya',
+    handle: '@bestofpeacenet_kenya',
     publishedLabel: '3 days ago · Nakuru',
     county: 'Nakuru',
     headline: 'Molo Inter-Ward Youth Sports & Civic Dialogue Circle',
