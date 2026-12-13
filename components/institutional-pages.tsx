@@ -1048,18 +1048,56 @@ export function PeaceNetTeamPage({
                         }`}
                       >
                         <div className="space-y-3">
-                          <div className="flex items-start gap-3.5">
+                          <div className="flex items-start gap-4">
+                            {/* Passport-size Photo Area (35:45 aspect ratio) — ready for official staff portrait */}
                             <div
-                              aria-hidden="true"
-                              className={`w-11 h-11 rounded-md flex items-center justify-center text-sm font-semibold font-mono shrink-0 ${
+                              data-testid={`team-passport-slot-${member.id}`}
+                              className={`shrink-0 rounded-md border bg-[var(--canvas)] p-1 shadow-xs ${
                                 dept.id === 'ceo' || dept.id === 'board_members'
-                                  ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
-                                  : 'bg-[var(--sage-soft)] text-[var(--accent)]'
-                              }`}
+                                  ? 'border-[var(--accent)]/40'
+                                  : 'border-[var(--border)]'
+                              } ${isExecutiveSolo ? 'w-[96px] sm:w-[106px]' : 'w-[84px] sm:w-[92px]'}`}
                             >
-                              {member.initials.slice(0, 2)}
+                              <div className="relative w-full aspect-[35/45] overflow-hidden rounded-[4px] bg-[var(--surface-muted)] border border-[var(--border)]/60">
+                                {!lowBandwidth && member.photoUrl ? (
+                                  <Image
+                                    src={member.photoUrl}
+                                    alt={`Passport portrait mock-up for ${member.name}, ${member.title}`}
+                                    fill
+                                    sizes="112px"
+                                    unoptimized={member.photoUrl.endsWith('.svg')}
+                                    className="object-cover object-top"
+                                    referrerPolicy="no-referrer"
+                                  />
+                                ) : (
+                                  <div
+                                    aria-label={`Passport photo placeholder for ${member.name}`}
+                                    className={`w-full h-full flex flex-col items-center justify-center gap-1 text-center p-1 ${
+                                      dept.id === 'ceo' || dept.id === 'board_members'
+                                        ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                                        : 'bg-[var(--sage-soft)] text-[var(--accent)]'
+                                    }`}
+                                  >
+                                    <span className="text-base font-semibold font-mono">
+                                      {member.initials.slice(0, 2)}
+                                    </span>
+                                    <span className="text-[9px] uppercase tracking-wide opacity-80 leading-tight">
+                                      Passport Photo
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="mt-1 text-center text-[9px] font-mono text-[var(--ink-muted)] leading-none tracking-tight">
+                                {member.photoIsMockup
+                                  ? language === 'sw'
+                                    ? 'Picha · Mfano'
+                                    : 'Passport · Mock-up'
+                                  : language === 'sw'
+                                    ? 'Picha Rasmi'
+                                    : 'Staff Portrait'}
+                              </div>
                             </div>
-                            <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
                               <h3 className="text-base font-semibold text-[var(--ink)] leading-snug">
                                 {member.name}
                               </h3>

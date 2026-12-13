@@ -433,6 +433,7 @@ export type TeamDepartmentId =
 export interface TeamMember {
   id: string;
   name: string;
+  gender: 'female' | 'male';
   title: string;
   department: TeamDepartmentId;
   departmentLabel: string;
@@ -443,6 +444,8 @@ export interface TeamMember {
   focusAreas: string[];
   email: string;
   initials: string;
+  photoUrl: string;
+  photoIsMockup?: boolean;
 }
 
 export type SocialPlatformId = 'x' | 'instagram' | 'facebook' | 'linkedin';

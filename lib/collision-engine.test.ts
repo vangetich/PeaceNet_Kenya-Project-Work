@@ -364,6 +364,11 @@ test('PeaceNet institutional directory covers all 8 Team departments and all 4 S
   for (const deptId of expectedDepts) {
     assert.ok(counts[deptId as keyof typeof counts] >= 1, `Department ${deptId} must have at least 1 member`);
   }
+  assert.equal(PEACENET_TEAM.length, 18);
+  for (const member of PEACENET_TEAM) {
+    assert.ok(member.gender === 'female' || member.gender === 'male', `${member.name} must define gender`);
+    assert.ok(member.photoUrl.startsWith('/images/team/'), `${member.name} must have a team passport photoUrl`);
+  }
 
   const ictMatches = filterTeamMembers(PEACENET_TEAM, 'ict_administrator', '');
   assert.equal(ictMatches.length, 1);

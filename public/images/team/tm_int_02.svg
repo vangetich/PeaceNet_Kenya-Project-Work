@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 450" role="img" aria-label="Passport photo mock-up for Emmanuel Lekishon ole Ntimama">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="38%" r="72%">
+      <stop offset="0%" stop-color="#F1ECE4"/>
+      <stop offset="100%" stop-color="#DDD6CA"/>
+    </radialGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7F4F34"/>
+      <stop offset="100%" stop-color="#613A24"/>
+    </linearGradient>
+    <linearGradient id="jacket" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#353A40"/>
+      <stop offset="100%" stop-color="#22262B"/>
+    </linearGradient>
+  </defs>
+  <rect width="350" height="450" fill="url(#bg)"/>
+  <!-- Shoulders & Charcoal Jacket -->
+  <path d="M38 450 C44 364 90 326 144 316 L206 316 C260 326 306 364 312 450 Z" fill="url(#jacket)"/>
+  <!-- Open-Collar Crisp Light Shirt -->
+  <path d="M144 316 L175 418 L206 316 Z" fill="#F4F6F8"/>
+  <path d="M144 316 L158 358 L175 344 L192 358 L206 316 L195 308 L155 308 Z" fill="#FFFFFF" stroke="#D7DCE0" stroke-width="1"/>
+  <!-- Lapels -->
+  <path d="M144 316 L114 364 L136 376 L175 436 L146 356 Z" fill="#2A2E33"/>
+  <path d="M206 316 L236 364 L214 376 L175 436 L204 356 Z" fill="#2A2E33"/>
+  <!-- Neck -->
+  <path d="M151 264 L151 322 C160 335 190 335 199 322 L199 264 Z" fill="#5D3722"/>
+  <!-- Ears -->
+  <ellipse cx="118" cy="202" rx="10" ry="18" fill="#6B4129"/>
+  <ellipse cx="232" cy="202" rx="10" ry="18" fill="#6B4129"/>
+  <!-- Head -->
+  <path d="M120 176 C120 122 143 98 175 98 C207 98 230 122 230 176 C230 232 206 278 175 278 C144 278 120 232 120 176 Z" fill="url(#skin)"/>
+  <!-- Short Neat Hair -->
+  <path d="M119 170 C119 118 142 92 175 92 C208 92 231 118 231 170 C225 144 210 130 175 128 C140 130 125 144 119 170 Z" fill="#181514"/>
+  <!-- Subtle Facial Features -->
+  <path d="M144 176 Q154 171 163 175" fill="none" stroke="#261710" stroke-width="3" stroke-linecap="round"/>
+  <path d="M187 175 Q196 171 206 176" fill="none" stroke="#261710" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="153" cy="190" r="4.4" fill="#1B120D"/>
+  <circle cx="197" cy="190" r="4.4" fill="#1B120D"/>
+  <path d="M175 191 L171 215 Q175 219 179 215" fill="none" stroke="#492A19" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M157 235 Q175 247 193 235" fill="none" stroke="#3D2013" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Passport Frame Label -->
+  <rect x="278" y="410" width="56" height="24" rx="4" fill="#1B4D3E" fill-opacity="0.9"/>
+  <text x="306" y="426" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="600" fill="#FFFFFF">EN</text>
+</svg>

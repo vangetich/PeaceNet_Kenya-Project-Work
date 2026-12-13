@@ -94,6 +94,7 @@ export const PEACENET_TEAM: TeamMember[] = [
   {
     id: 'tm_board_01',
     name: 'Amb. Dr. Esther Wambui Njoroge',
+    gender: 'female',
     title: 'Chairperson, Board of Trustees',
     department: 'board_members',
     departmentLabel: 'Board Members',
@@ -104,10 +105,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Trust Governance', 'National Cohesion', 'Regional Peace Diplomacy'],
     email: 'board.chair@peacenetkenya.or.ke',
     initials: 'EN',
+    photoUrl: '/images/team/tm_board_01.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_board_02',
     name: 'Sheikh Hassan Abdullahi Mohamed',
+    gender: 'male',
     title: 'Vice-Chairperson & Inter-Faith Trustee',
     department: 'board_members',
     departmentLabel: 'Board Members',
@@ -118,10 +122,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Inter-Faith Mediation', 'Cross-Border Peace', 'Elder Councils'],
     email: 'interfaith.trustee@peacenetkenya.or.ke',
     initials: 'HM',
+    photoUrl: '/images/team/tm_board_02.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_board_03',
     name: 'Bishop Samuel Kiprotich Bii',
+    gender: 'male',
     title: 'Board Trustee — Rift Valley Peace Heritage',
     department: 'board_members',
     departmentLabel: 'Board Members',
@@ -132,10 +139,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Community Reconciliation', 'Pastoralist Accords', 'Civic Trust'],
     email: 'rift.trustee@peacenetkenya.or.ke',
     initials: 'SB',
+    photoUrl: '/images/team/tm_board_03.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_board_04',
     name: 'CPA Grace Achieng Otieno',
+    gender: 'female',
     title: 'Board Treasurer & Audit Committee Chair',
     department: 'board_members',
     departmentLabel: 'Board Members',
@@ -146,10 +156,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Audit Governance', 'Non-Profit Compliance', 'Endowment Strategy'],
     email: 'treasurer@peacenetkenya.or.ke',
     initials: 'GO',
+    photoUrl: '/images/team/tm_board_04.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_board_05',
     name: 'Prof. Fatuma Guyo Roba',
+    gender: 'female',
     title: 'Board Trustee — Women, Youth & Policy Research',
     department: 'board_members',
     departmentLabel: 'Board Members',
@@ -160,12 +173,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Women Peacebuilders', 'Climate Security', 'Policy Scholarship'],
     email: 'research.trustee@peacenetkenya.or.ke',
     initials: 'FR',
+    photoUrl: '/images/team/tm_board_05.jpg',
+    photoIsMockup: true,
   },
 
   // 2. CEO
   {
     id: 'tm_ceo_01',
     name: 'Dr. Josephat Mutua Kilonzo',
+    gender: 'male',
     title: 'Chief Executive Officer (CEO)',
     department: 'ceo',
     departmentLabel: 'CEO',
@@ -176,12 +192,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Executive Strategy', 'CSO & Government Partnerships', 'Peace Service Operations'],
     email: 'ceo@peacenetkenya.or.ke',
     initials: 'JK',
+    photoUrl: '/images/team/tm_ceo_01.jpg',
+    photoIsMockup: true,
   },
 
   // 3. Financial Administrators
   {
     id: 'tm_fin_01',
     name: 'Beatrice Nyambura Kamau',
+    gender: 'female',
     title: 'Senior Financial Administrator & Grants Controller',
     department: 'financial_administrators',
     departmentLabel: 'Financial Administrators',
@@ -192,10 +211,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Grants Compliance', 'Statutory Audits', 'CBO Sub-Granting'],
     email: 'finance@peacenetkenya.or.ke',
     initials: 'BK',
+    photoUrl: '/images/team/tm_fin_01.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_fin_02',
     name: 'Collins Omondi Odhiambo',
+    gender: 'male',
     title: 'Financial Administrator — Operations & Treasury',
     department: 'financial_administrators',
     departmentLabel: 'Financial Administrators',
@@ -206,12 +228,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Field Treasury', 'Procurement Controls', 'Budget Tracking'],
     email: 'accounts@peacenetkenya.or.ke',
     initials: 'CO',
+    photoUrl: '/images/team/tm_fin_02.jpg',
+    photoIsMockup: true,
   },
 
   // 4. Project Manager
   {
     id: 'tm_pm_01',
     name: 'Lilian Chebet Rotich',
+    gender: 'female',
     title: 'National Project Manager',
     department: 'project_manager',
     departmentLabel: 'Project Manager',
@@ -222,12 +247,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Coalition Delivery', 'Monitoring & Evaluation', 'Rapid Dispatch Coordination'],
     email: 'projects@peacenetkenya.or.ke',
     initials: 'LR',
+    photoUrl: '/images/team/tm_pm_01.jpg',
+    photoIsMockup: true,
   },
 
   // 5. Head of Programmes
   {
     id: 'tm_hop_01',
     name: 'Wycliffe Barasa Wanyonyi',
+    gender: 'male',
     title: 'Head of Programmes',
     department: 'head_of_programmes',
     departmentLabel: 'Head of Programmes',
@@ -238,12 +266,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['EWER Systems', 'Policy Advocacy', 'Inclusive Programme Design'],
     email: 'programmes@peacenetkenya.or.ke',
     initials: 'WW',
+    photoUrl: '/images/team/tm_hop_01.jpg',
+    photoIsMockup: true,
   },
 
   // 6. Programme Officers
   {
     id: 'tm_po_01',
     name: 'Mercy Jerono Kipkoech',
+    gender: 'female',
     title: 'Programme Officer — Rift Valley & North Rift',
     department: 'programme_officers',
     departmentLabel: 'Programme Officers',
@@ -254,10 +285,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Resource Mediation', 'Women Peace Committees', 'Field Monitor Support'],
     email: 'rift.programmes@peacenetkenya.or.ke',
     initials: 'MK',
+    photoUrl: '/images/team/tm_po_01.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_po_02',
     name: 'Salim Bakari Mwachofi',
+    gender: 'male',
     title: 'Programme Officer — Coast & Tana Delta',
     department: 'programme_officers',
     departmentLabel: 'Programme Officers',
@@ -268,10 +302,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Tana Delta Corridors', 'Youth Inclusion', 'Inter-Faith Forums'],
     email: 'coast.programmes@peacenetkenya.or.ke',
     initials: 'SM',
+    photoUrl: '/images/team/tm_po_02.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_po_03',
     name: 'Halima Adan Farah',
+    gender: 'female',
     title: 'Programme Officer — North Eastern & Cross-Border Peace',
     department: 'programme_officers',
     departmentLabel: 'Programme Officers',
@@ -282,10 +319,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Cross-Border Trade', 'Climate Resilience', 'Community Early Warning'],
     email: 'northeastern.programmes@peacenetkenya.or.ke',
     initials: 'HF',
+    photoUrl: '/images/team/tm_po_03.jpg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_po_04',
     name: 'Kevin Ochieng Owuor',
+    gender: 'male',
     title: 'Programme Officer — Western, Nyanza & Civic Cohesion',
     department: 'programme_officers',
     departmentLabel: 'Programme Officers',
@@ -296,12 +336,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Civic Cohesion', 'Youth Cooperatives', 'Electoral Peace'],
     email: 'western.programmes@peacenetkenya.or.ke',
     initials: 'KO',
+    photoUrl: '/images/team/tm_po_04.svg',
+    photoIsMockup: true,
   },
 
   // 7. ICT Administrator
   {
     id: 'tm_ict_01',
     name: 'Brian Kipngeno Langat',
+    gender: 'male',
     title: 'ICT Administrator & Digital Peace Systems Lead',
     department: 'ict_administrator',
     departmentLabel: 'ICT Administrator',
@@ -312,12 +355,15 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Offline-First PWA', 'Data Privacy & Security', 'SMS/USSD & GIS Systems'],
     email: 'ict@peacenetkenya.or.ke',
     initials: 'BL',
+    photoUrl: '/images/team/tm_ict_01.jpg',
+    photoIsMockup: true,
   },
 
   // 8. Interns
   {
     id: 'tm_int_01',
     name: 'Faith Muthoni Gachagua',
+    gender: 'female',
     title: 'Peacebuilding Research & Policy Intern',
     department: 'interns',
     departmentLabel: 'Interns',
@@ -328,10 +374,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Policy Briefs', 'SDG 16 Research', 'Data Analysis'],
     email: 'intern.research@peacenetkenya.or.ke',
     initials: 'FG',
+    photoUrl: '/images/team/tm_int_01.svg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_int_02',
     name: 'Emmanuel Lekishon ole Ntimama',
+    gender: 'male',
     title: 'Field GIS & County Heatmap Intern',
     department: 'interns',
     departmentLabel: 'Interns',
@@ -342,10 +391,13 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['County GIS', 'Field Verification', 'Offline Sync Support'],
     email: 'intern.gis@peacenetkenya.or.ke',
     initials: 'EN2',
+    photoUrl: '/images/team/tm_int_02.svg',
+    photoIsMockup: true,
   },
   {
     id: 'tm_int_03',
     name: 'Amina Mwajuma Rashid',
+    gender: 'female',
     title: 'Digital Communications & Socials Intern',
     department: 'interns',
     departmentLabel: 'Interns',
@@ -356,6 +408,8 @@ export const PEACENET_TEAM: TeamMember[] = [
     focusAreas: ['Bilingual Comms', 'Community Storytelling', 'Social Media Advocacy'],
     email: 'comms.intern@peacenetkenya.or.ke',
     initials: 'AR',
+    photoUrl: '/images/team/tm_int_03.svg',
+    photoIsMockup: true,
   },
 ];
 
