@@ -358,7 +358,7 @@ export function PeaceNetWorkspace({
           </div>
 
           <div className="space-y-1 pt-3 border-t border-[var(--border)]">
-            <div className="px-3 text-[11px] font-semibold text-[var(--ink-muted)]">
+            <div className="px-3 text-[18px] leading-snug font-bold text-[var(--ink)]">
               {language === 'sw' ? 'Kituo cha Operesheni' : 'Peace Operations'}
             </div>
 
