@@ -11,7 +11,13 @@ import CollisionLink from '../models/CollisionLink.js';
 import SmsDispatch from '../models/SmsDispatch.js';
 import AuditLog from '../models/AuditLog.js';
 import { getDbStatus } from '../config/db.js';
-import { authenticate, authorize, ROLES } from '../middleware/auth.js';
+import {
+  ALL_BACKEND_SCOPES,
+  BACKEND_ROLE_DEFINITIONS,
+  BACKEND_SCOPES,
+  resolveEffectiveBackendAccess,
+} from '../config/backendRoles.js';
+import { authenticate, ROLES } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -132,14 +138,131 @@ export function validateAlertModeration(body, existingCategory) {
   return { ok: true, updates };
 }
 
-// Isolate every route in this router to authenticated Secretariat Admins only.
-router.use(authenticate, authorize(ROLES.ADMIN));
+/**
+ * Middleware: verifies the user is authenticated AND has active, non-expired backend access.
+ */
+function requireBackendAccess(req, res, next) {
+  const access = resolveEffectiveBackendAccess(req.user);
+  req.backendAccess = access;
+  if (!access.hasAccess) {
+    return res.status(403).json({
+      error: access.isExpired
+        ? `Your temporary backend access expired on ${access.expiresAt}. Contact a Secretariat Administrator to renew it.`
+        : `Backend Access Denied: "${access.categoryLabel}" does not currently hold active backend privileges.`,
+      backendAccess: access,
+    });
+  }
+  return next();
+}
+
+/**
+ * Middleware factory: requires at least one of the listed backend scopes.
+ */
+function requireBackendScope(...requiredScopes) {
+  return (req, res, next) => {
+    const scopes = req.backendAccess?.scopes || [];
+    const allowed = requiredScopes.some((scope) => scopes.includes(scope));
+    if (!allowed) {
+      return res.status(403).json({
+        error: `Scope Denied: Requires one of [${requiredScopes.join(', ')}]. Your active backend tier is "${req.backendAccess?.tier}".`,
+      });
+    }
+    return next();
+  };
+}
+
+// Every route under /api/admin requires a valid JWT session + active backend access.
+router.use(authenticate, requireBackendAccess);
+
+/**
+ * GET /api/admin/me
+ * Returns the signed-in backend user's resolved role template, active scopes,
+ * temporary expiry details, full unambiguous role catalog, and category-scoped live summary.
+ */
+router.get('/me', async (req, res, next) => {
+  try {
+    const access = req.backendAccess;
+    const county = req.user.county || 'Nairobi';
+    const scopes = new Set(access.scopes);
+
+    const [
+      countyReportsOpen,
+      countyAlertsPending,
+      totalReportsOpen,
+      totalAlertsPending,
+      totalOrgs,
+      verifiedOrgs,
+      totalUsers,
+      activeTemporaryPasses,
+      totalAuditLogs,
+    ] = await Promise.all([
+      scopes.has(BACKEND_SCOPES.OPERATIONS_TRIAGE)
+        ? FieldReport.countDocuments({ county, status: { $ne: 'resolved' } })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.OPERATIONS_TRIAGE)
+        ? NerveCentreAlert.countDocuments({
+            county,
+            verificationStatus: { $in: ['pending_verification', 'cross_checked'] },
+          })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.OPERATIONS_TRIAGE) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? FieldReport.countDocuments({ status: { $ne: 'resolved' } })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.OPERATIONS_TRIAGE) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? NerveCentreAlert.countDocuments({
+            verificationStatus: { $in: ['pending_verification', 'cross_checked'] },
+          })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.OPERATIONS_ORGS) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? Organization.countDocuments()
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.OPERATIONS_ORGS) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? Organization.countDocuments({ verified: true })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.USERS_MANAGE) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? User.countDocuments()
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.USERS_MANAGE)
+        ? User.countDocuments({
+            'backendAccess.tier': 'temporary',
+            'backendAccess.expiresAt': { $gt: new Date() },
+          })
+        : Promise.resolve(0),
+      scopes.has(BACKEND_SCOPES.AUDIT_READ) || scopes.has(BACKEND_SCOPES.OVERVIEW_READ)
+        ? AuditLog.countDocuments()
+        : Promise.resolve(0),
+    ]);
+
+    res.json({
+      user: req.user.toClientJSON(),
+      backendAccess: access,
+      roleCatalog: Object.values(BACKEND_ROLE_DEFINITIONS),
+      scopedSummary: {
+        county,
+        countyReportsOpen,
+        countyAlertsPending,
+        totalReportsOpen,
+        totalAlertsPending,
+        totalOrgs,
+        verifiedOrgs,
+        totalUsers,
+        activeTemporaryPasses,
+        totalAuditLogs,
+      },
+      databaseConnected: getDbStatus().connected,
+      nodeVersion: process.version,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
 
 /**
  * GET /api/admin/overview
  * Live backend runtime telemetry, database status, collection counts, and role breakdown.
  */
-router.get('/overview', async (_req, res, next) => {
+router.get('/overview', requireBackendScope(BACKEND_SCOPES.OVERVIEW_READ), async (_req, res, next) => {
   try {
     const [
       usersCount,
@@ -224,7 +347,7 @@ router.get('/overview', async (_req, res, next) => {
  * GET /api/admin/users
  * Lists all registered users with optional role and search query filters.
  */
-router.get('/users', async (req, res, next) => {
+router.get('/users', requireBackendScope(BACKEND_SCOPES.USERS_MANAGE), async (req, res, next) => {
   try {
     const filter = {};
     const roleFilter = typeof req.query.role === 'string' ? req.query.role.trim() : '';
@@ -256,273 +379,410 @@ router.get('/users', async (req, res, next) => {
  * PATCH /api/admin/users/:id/role
  * Updates a user's role and/or county with self-demotion & last-admin safeguards.
  */
-router.patch('/users/:id/role', async (req, res, next) => {
-  try {
-    const targetId = String(req.params.id || '').trim();
-    if (!mongoose.Types.ObjectId.isValid(targetId)) {
-      return res.status(400).json({ error: 'Invalid user ID format.' });
+router.patch(
+  '/users/:id/role',
+  requireBackendScope(BACKEND_SCOPES.USERS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ error: 'Invalid user ID format.' });
+      }
+
+      const target = await User.findById(targetId).select('-passwordHash');
+      if (!target) {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+
+      const nextRole = String(req.body?.role || target.role).trim();
+      const totalAdmins = await User.countDocuments({ role: ROLES.ADMIN });
+      const check = validateRoleChange({
+        actorId: req.user._id.toString(),
+        targetId: target._id.toString(),
+        currentRole: target.role,
+        nextRole,
+        totalAdmins,
+      });
+      if (!check.ok) {
+        return res.status(check.status).json({ error: check.error });
+      }
+
+      const prevRole = target.role;
+      target.role = nextRole;
+      if (typeof req.body?.county === 'string' && req.body.county.trim().length >= 2) {
+        target.county = req.body.county.trim().slice(0, 64);
+      }
+      await target.save();
+
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_user_role_updated',
+        targetCollection: 'users',
+        targetId: target._id.toString(),
+        county: target.county,
+        severity: nextRole === ROLES.ADMIN || prevRole === ROLES.ADMIN ? 'warning' : 'info',
+        summary: `Admin ${req.user.email} updated ${target.email} role from "${prevRole}" to "${nextRole}".`,
+        metadata: { prevRole, nextRole },
+      });
+
+      res.json({ user: target.toClientJSON() });
+    } catch (err) {
+      next(err);
     }
-
-    const target = await User.findById(targetId).select('-passwordHash');
-    if (!target) {
-      return res.status(404).json({ error: 'User account not found.' });
-    }
-
-    const nextRole = String(req.body?.role || target.role).trim();
-    const totalAdmins = await User.countDocuments({ role: ROLES.ADMIN });
-    const check = validateRoleChange({
-      actorId: req.user._id.toString(),
-      targetId: target._id.toString(),
-      currentRole: target.role,
-      nextRole,
-      totalAdmins,
-    });
-    if (!check.ok) {
-      return res.status(check.status).json({ error: check.error });
-    }
-
-    const prevRole = target.role;
-    target.role = nextRole;
-    if (typeof req.body?.county === 'string' && req.body.county.trim().length >= 2) {
-      target.county = req.body.county.trim().slice(0, 64);
-    }
-    await target.save();
-
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: 'admin_user_role_updated',
-      targetCollection: 'users',
-      targetId: target._id.toString(),
-      county: target.county,
-      severity: nextRole === ROLES.ADMIN || prevRole === ROLES.ADMIN ? 'warning' : 'info',
-      summary: `Admin ${req.user.email} updated ${target.email} role from "${prevRole}" to "${nextRole}".`,
-      metadata: { prevRole, nextRole },
-    });
-
-    res.json({ user: target.toClientJSON() });
-  } catch (err) {
-    next(err);
   }
-});
+);
+
+/**
+ * PATCH /api/admin/users/:id/backend-access
+ * Grants, updates, extends, or revokes limited or temporary backend rights for a user.
+ */
+router.patch(
+  '/users/:id/backend-access',
+  requireBackendScope(BACKEND_SCOPES.USERS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ error: 'Invalid user ID format.' });
+      }
+
+      const target = await User.findById(targetId).select('-passwordHash');
+      if (!target) {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+      if (target.role === ROLES.ADMIN) {
+        return res.status(400).json({
+          error: 'Secretariat Administrators always hold full permanent backend access.',
+        });
+      }
+
+      const tier = String(req.body?.tier || 'limited').trim();
+      if (!['none', 'limited', 'temporary'].includes(tier)) {
+        return res.status(400).json({
+          error: 'Backend access tier must be "none", "limited", or "temporary".',
+        });
+      }
+
+      let expiresAt = null;
+      if (tier === 'temporary') {
+        const durationHours = Number(req.body?.durationHours);
+        if (Number.isFinite(durationHours) && durationHours > 0 && durationHours <= 24 * 90) {
+          expiresAt = new Date(Date.now() + durationHours * 3600 * 1000);
+        } else if (req.body?.expiresAt) {
+          const parsed = new Date(req.body.expiresAt);
+          if (Number.isNaN(parsed.getTime()) || parsed <= new Date()) {
+            return res.status(400).json({ error: 'Temporary expiry must be a future date.' });
+          }
+          expiresAt = parsed;
+        } else {
+          // Default 7-day temporary pass when duration omitted
+          expiresAt = new Date(Date.now() + 7 * 24 * 3600 * 1000);
+        }
+      }
+
+      const requestedScopes = Array.isArray(req.body?.scopes)
+        ? req.body.scopes.filter(
+            (s) =>
+              ALL_BACKEND_SCOPES.includes(s) &&
+              s !== BACKEND_SCOPES.USERS_MANAGE &&
+              s !== BACKEND_SCOPES.OPERATIONS_DELETE
+          )
+        : [];
+
+      const scopes =
+        tier === 'none'
+          ? []
+          : requestedScopes.length > 0
+            ? requestedScopes
+            : [...(BACKEND_ROLE_DEFINITIONS[target.role]?.defaultScopes || [BACKEND_SCOPES.OVERVIEW_READ])];
+
+      const assignedScopeNote = String(req.body?.assignedScopeNote || '').trim().slice(0, 200);
+
+      target.backendAccess = {
+        tier,
+        scopes,
+        expiresAt,
+        assignedScopeNote,
+        grantedBy: req.user.email,
+      };
+      await target.save();
+
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_backend_access_updated',
+        targetCollection: 'users',
+        targetId: target._id.toString(),
+        county: target.county,
+        severity: tier === 'none' ? 'warning' : 'safeguard',
+        summary: `Admin ${req.user.email} set ${target.email} backend access to "${tier}" (${scopes.join(', ') || 'revoked'})${
+          expiresAt ? ` until ${expiresAt.toISOString().slice(0, 16)}Z` : ''
+        }.`,
+        metadata: { tier, scopes, expiresAt: expiresAt?.toISOString() || null, assignedScopeNote },
+      });
+
+      res.json({ user: target.toClientJSON() });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 /**
  * DELETE /api/admin/users/:id
  * Deletes a user account (disallows deleting self or final Secretariat Admin).
  */
-router.delete('/users/:id', async (req, res, next) => {
-  try {
-    const targetId = String(req.params.id || '').trim();
-    if (!mongoose.Types.ObjectId.isValid(targetId)) {
-      return res.status(400).json({ error: 'Invalid user ID format.' });
-    }
-    if (req.user._id.toString() === targetId) {
-      return res.status(400).json({ error: 'You cannot delete your own active admin account.' });
-    }
-
-    const target = await User.findById(targetId).select('-passwordHash');
-    if (!target) {
-      return res.status(404).json({ error: 'User account not found.' });
-    }
-
-    if (target.role === ROLES.ADMIN) {
-      const totalAdmins = await User.countDocuments({ role: ROLES.ADMIN });
-      if (totalAdmins <= 1) {
-        return res.status(409).json({
-          error: 'At least one Secretariat Admin account must remain active.',
-        });
+router.delete(
+  '/users/:id',
+  requireBackendScope(BACKEND_SCOPES.USERS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ error: 'Invalid user ID format.' });
       }
+      if (req.user._id.toString() === targetId) {
+        return res.status(400).json({ error: 'You cannot delete your own active admin account.' });
+      }
+
+      const target = await User.findById(targetId).select('-passwordHash');
+      if (!target) {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+
+      if (target.role === ROLES.ADMIN) {
+        const totalAdmins = await User.countDocuments({ role: ROLES.ADMIN });
+        if (totalAdmins <= 1) {
+          return res.status(409).json({
+            error: 'At least one Secretariat Admin account must remain active.',
+          });
+        }
+      }
+
+      await User.deleteOne({ _id: target._id });
+
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_user_deleted',
+        targetCollection: 'users',
+        targetId: target._id.toString(),
+        county: target.county,
+        severity: 'warning',
+        summary: `Admin ${req.user.email} removed user account ${target.email} (${target.role}).`,
+      });
+
+      res.json({ ok: true, deletedId: targetId });
+    } catch (err) {
+      next(err);
     }
-
-    await User.deleteOne({ _id: target._id });
-
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: 'admin_user_deleted',
-      targetCollection: 'users',
-      targetId: target._id.toString(),
-      county: target.county,
-      severity: 'warning',
-      summary: `Admin ${req.user.email} removed user account ${target.email} (${target.role}).`,
-    });
-
-    res.json({ ok: true, deletedId: targetId });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
 /**
  * GET /api/admin/operations
- * Returns Field Reports, Nerve Centre Alerts, and Organizations for backend curation & moderation.
+ * Returns operational queues permitted by the caller's active scopes.
  */
-router.get('/operations', async (_req, res, next) => {
-  try {
-    const [reports, nerveAlerts, organizations] = await Promise.all([
-      FieldReport.find().sort({ createdAt: -1 }).limit(100),
-      NerveCentreAlert.find().sort({ createdAt: -1 }).limit(100),
-      Organization.find().sort({ verified: -1, memberCount: -1 }).limit(100),
-    ]);
+router.get(
+  '/operations',
+  requireBackendScope(BACKEND_SCOPES.OPERATIONS_TRIAGE, BACKEND_SCOPES.OPERATIONS_ORGS),
+  async (req, res, next) => {
+    try {
+      const scopes = new Set(req.backendAccess.scopes);
+      const canTriage = scopes.has(BACKEND_SCOPES.OPERATIONS_TRIAGE);
+      const canOrgs = scopes.has(BACKEND_SCOPES.OPERATIONS_ORGS);
 
-    res.json({
-      reports: reports.map((r) => r.toClientJSON()),
-      nerveAlerts: nerveAlerts.map((a) => a.toClientJSON()),
-      organizations: organizations.map((o) => o.toClientJSON()),
-    });
-  } catch (err) {
-    next(err);
+      const [reports, nerveAlerts, organizations] = await Promise.all([
+        canTriage ? FieldReport.find().sort({ createdAt: -1 }).limit(100) : Promise.resolve([]),
+        canTriage ? NerveCentreAlert.find().sort({ createdAt: -1 }).limit(100) : Promise.resolve([]),
+        canOrgs
+          ? Organization.find().sort({ verified: -1, memberCount: -1 }).limit(100)
+          : Promise.resolve([]),
+      ]);
+
+      res.json({
+        reports: reports.map((r) => r.toClientJSON()),
+        nerveAlerts: nerveAlerts.map((a) => a.toClientJSON()),
+        organizations: organizations.map((o) => o.toClientJSON()),
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 /**
  * PATCH /api/admin/reports/:id
- * Moderates status, priority, or visibility of a Field Report.
+ * Moderates status, priority, or (for full admins) visibility of a Field Report.
  */
-router.patch('/reports/:id', async (req, res, next) => {
-  try {
-    const filter = buildIdFilter(req.params.id);
-    if (!filter) return res.status(400).json({ error: 'Invalid report ID.' });
+router.patch(
+  '/reports/:id',
+  requireBackendScope(BACKEND_SCOPES.OPERATIONS_TRIAGE),
+  async (req, res, next) => {
+    try {
+      const filter = buildIdFilter(req.params.id);
+      if (!filter) return res.status(400).json({ error: 'Invalid report ID.' });
 
-    const validation = validateReportModeration(req.body);
-    if (!validation.ok) return res.status(400).json({ error: validation.error });
+      const body = { ...req.body };
+      if (req.user.role !== ROLES.ADMIN && body.visibility !== undefined) {
+        delete body.visibility;
+      }
 
-    const updated = await FieldReport.findOneAndUpdate(
-      filter,
-      { $set: validation.updates },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ error: 'Field report not found.' });
+      const validation = validateReportModeration(body);
+      if (!validation.ok) return res.status(400).json({ error: validation.error });
 
-    const clientDoc = updated.toClientJSON();
-    req.app.get('io')?.emit('report:updated', clientDoc);
+      const updated = await FieldReport.findOneAndUpdate(
+        filter,
+        { $set: validation.updates },
+        { new: true }
+      );
+      if (!updated) return res.status(404).json({ error: 'Field report not found.' });
 
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: 'admin_report_moderated',
-      targetCollection: 'field_reports',
-      targetId: clientDoc.id,
-      county: clientDoc.county,
-      severity: 'info',
-      summary: `Admin updated report "${clientDoc.title.slice(0, 60)}" (${JSON.stringify(validation.updates)}).`,
-    });
+      const clientDoc = updated.toClientJSON();
+      req.app.get('io')?.emit('report:updated', clientDoc);
 
-    res.json({ report: clientDoc });
-  } catch (err) {
-    next(err);
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_report_moderated',
+        targetCollection: 'field_reports',
+        targetId: clientDoc.id,
+        county: clientDoc.county,
+        severity: 'info',
+        summary: `${req.user.role} (${req.user.email}) updated report "${clientDoc.title.slice(0, 60)}" (${JSON.stringify(validation.updates)}).`,
+      });
+
+      res.json({ report: clientDoc });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 /**
  * DELETE /api/admin/reports/:id
- * Permanently removes a test/spam Field Report.
+ * Permanently removes a test/spam Field Report (Secretariat Admin only).
  */
-router.delete('/reports/:id', async (req, res, next) => {
-  try {
-    const filter = buildIdFilter(req.params.id);
-    if (!filter) return res.status(400).json({ error: 'Invalid report ID.' });
+router.delete(
+  '/reports/:id',
+  requireBackendScope(BACKEND_SCOPES.OPERATIONS_DELETE),
+  async (req, res, next) => {
+    try {
+      const filter = buildIdFilter(req.params.id);
+      if (!filter) return res.status(400).json({ error: 'Invalid report ID.' });
 
-    const removed = await FieldReport.findOneAndDelete(filter);
-    if (!removed) return res.status(404).json({ error: 'Field report not found.' });
+      const removed = await FieldReport.findOneAndDelete(filter);
+      if (!removed) return res.status(404).json({ error: 'Field report not found.' });
 
-    const removedId = removed.externalId || removed._id.toString();
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: 'admin_report_deleted',
-      targetCollection: 'field_reports',
-      targetId: removedId,
-      county: removed.county,
-      severity: 'warning',
-      summary: `Admin removed field report "${removed.title.slice(0, 80)}" (${removed.county}).`,
-    });
+      const removedId = removed.externalId || removed._id.toString();
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_report_deleted',
+        targetCollection: 'field_reports',
+        targetId: removedId,
+        county: removed.county,
+        severity: 'warning',
+        summary: `Admin removed field report "${removed.title.slice(0, 80)}" (${removed.county}).`,
+      });
 
-    res.json({ ok: true, deletedId: removedId });
-  } catch (err) {
-    next(err);
+      res.json({ ok: true, deletedId: removedId });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 /**
  * PATCH /api/admin/nerve-alerts/:id
  * Updates verification status, urgency, or visibility of a Nerve Centre Alert.
  */
-router.patch('/nerve-alerts/:id', async (req, res, next) => {
-  try {
-    const filter = buildIdFilter(req.params.id);
-    if (!filter) return res.status(400).json({ error: 'Invalid alert ID.' });
+router.patch(
+  '/nerve-alerts/:id',
+  requireBackendScope(BACKEND_SCOPES.OPERATIONS_TRIAGE),
+  async (req, res, next) => {
+    try {
+      const filter = buildIdFilter(req.params.id);
+      if (!filter) return res.status(400).json({ error: 'Invalid alert ID.' });
 
-    const existing = await NerveCentreAlert.findOne(filter);
-    if (!existing) return res.status(404).json({ error: 'Nerve Centre alert not found.' });
+      const existing = await NerveCentreAlert.findOne(filter);
+      if (!existing) return res.status(404).json({ error: 'Nerve Centre alert not found.' });
 
-    const validation = validateAlertModeration(req.body, existing.category);
-    if (!validation.ok) return res.status(400).json({ error: validation.error });
+      const validation = validateAlertModeration(req.body, existing.category);
+      if (!validation.ok) return res.status(400).json({ error: validation.error });
 
-    Object.assign(existing, validation.updates);
-    if (validation.updates.verificationStatus) {
-      existing.verifiedBy = req.user.name || req.user.email;
+      Object.assign(existing, validation.updates);
+      if (validation.updates.verificationStatus) {
+        existing.verifiedBy = req.user.name || req.user.email;
+      }
+      await existing.save();
+
+      const clientDoc = existing.toClientJSON();
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_nerve_alert_updated',
+        targetCollection: 'nerve_centre_alerts',
+        targetId: clientDoc.id,
+        county: clientDoc.county,
+        severity: existing.category === 'gbv_security' ? 'safeguard' : 'info',
+        summary: `${req.user.role} (${req.user.email}) updated Nerve Centre alert (${clientDoc.county}) to ${clientDoc.verificationStatus}.`,
+      });
+
+      res.json({ alert: clientDoc });
+    } catch (err) {
+      next(err);
     }
-    await existing.save();
-
-    const clientDoc = existing.toClientJSON();
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: 'admin_nerve_alert_updated',
-      targetCollection: 'nerve_centre_alerts',
-      targetId: clientDoc.id,
-      county: clientDoc.county,
-      severity: existing.category === 'gbv_security' ? 'safeguard' : 'info',
-      summary: `Admin updated Nerve Centre alert (${clientDoc.county}) to ${clientDoc.verificationStatus}.`,
-    });
-
-    res.json({ alert: clientDoc });
-  } catch (err) {
-    next(err);
   }
-});
+);
 
 /**
  * PATCH /api/admin/organizations/:id/verify
  * Verifies or unverifies a partner organization in the Living Directory.
  */
-router.patch('/organizations/:id/verify', async (req, res, next) => {
-  try {
-    const filter = buildIdFilter(req.params.id);
-    if (!filter) return res.status(400).json({ error: 'Invalid organization ID.' });
+router.patch(
+  '/organizations/:id/verify',
+  requireBackendScope(BACKEND_SCOPES.OPERATIONS_ORGS),
+  async (req, res, next) => {
+    try {
+      const filter = buildIdFilter(req.params.id);
+      if (!filter) return res.status(400).json({ error: 'Invalid organization ID.' });
 
-    const verified = Boolean(req.body?.verified);
-    const updated = await Organization.findOneAndUpdate(
-      filter,
-      { $set: { verified } },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ error: 'Organization not found.' });
+      const verified = Boolean(req.body?.verified);
+      const updated = await Organization.findOneAndUpdate(
+        filter,
+        { $set: { verified } },
+        { new: true }
+      );
+      if (!updated) return res.status(404).json({ error: 'Organization not found.' });
 
-    const clientDoc = updated.toClientJSON();
-    await AuditLog.create({
-      actorId: req.user._id.toString(),
-      actorRole: req.user.role,
-      action: verified ? 'admin_org_verified' : 'admin_org_unverified',
-      targetCollection: 'organizations',
-      targetId: clientDoc.id,
-      county: clientDoc.county,
-      severity: 'info',
-      summary: `Admin marked "${clientDoc.name}" as ${verified ? 'verified' : 'unverified'}.`,
-    });
+      const clientDoc = updated.toClientJSON();
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: verified ? 'admin_org_verified' : 'admin_org_unverified',
+        targetCollection: 'organizations',
+        targetId: clientDoc.id,
+        county: clientDoc.county,
+        severity: 'info',
+        summary: `${req.user.role} (${req.user.email}) marked "${clientDoc.name}" as ${
+          verified ? 'verified' : 'unverified'
+        }.`,
+      });
 
-    res.json({ organization: clientDoc });
-  } catch (err) {
-    next(err);
+      res.json({ organization: clientDoc });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
 /**
  * GET /api/admin/audit-logs
  * Searchable, severity-filterable append-only audit trail.
  */
-router.get('/audit-logs', async (req, res, next) => {
+router.get('/audit-logs', requireBackendScope(BACKEND_SCOPES.AUDIT_READ), async (req, res, next) => {
   try {
     const filter = {};
     const severity = typeof req.query.severity === 'string' ? req.query.severity.trim() : '';

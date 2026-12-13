@@ -1,16 +1,50 @@
 'use client';
 
 import { apiFetch, type AuthUser } from './api-client';
+import type {
+  AdminRole,
+  BackendAccessTier,
+  BackendScope,
+  EffectiveBackendAccess,
+} from './backend-roles';
 import type { NerveCentreAlert } from './nerve-centre';
 import type {
   FieldReport,
+  LanguageCode,
   Organization,
   ReportPriority,
   ReportStatus,
-  UserRole,
 } from './types';
 
-export type AdminRole = UserRole | 'admin';
+export type { AdminRole, BackendAccessTier, BackendScope, EffectiveBackendAccess };
+
+export interface AdminMeResponse {
+  user: AuthUser;
+  backendAccess: EffectiveBackendAccess;
+  roleCatalog: Array<{
+    role: AdminRole;
+    categoryLabel: string;
+    defaultTier: BackendAccessTier;
+    defaultScopes: BackendScope[];
+    allowedPages: string[];
+    summary: string;
+  }>;
+  scopedSummary: {
+    county: string;
+    countyReportsOpen: number;
+    countyAlertsPending: number;
+    totalReportsOpen: number;
+    totalAlertsPending: number;
+    totalOrgs: number;
+    verifiedOrgs: number;
+    totalUsers: number;
+    activeTemporaryPasses: number;
+    totalAuditLogs: number;
+  };
+  databaseConnected: boolean;
+  nodeVersion: string;
+  timestamp: string;
+}
 
 export interface AdminOverviewResponse {
   runtime: {
@@ -79,6 +113,21 @@ export function adminLogout() {
   return apiFetch<{ ok: boolean }>('/api/auth/logout', { method: 'POST' });
 }
 
+export function updateOwnProfile(payload: {
+  name?: string;
+  county?: string;
+  languagePref?: LanguageCode;
+}) {
+  return apiFetch<{ user: AuthUser }>('/api/auth/profile', {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchAdminMe() {
+  return apiFetch<AdminMeResponse>('/api/admin/me');
+}
+
 export function fetchAdminOverview() {
   return apiFetch<AdminOverviewResponse>('/api/admin/overview');
 }
@@ -99,6 +148,24 @@ export function updateAdminUserRole(
     method: 'PATCH',
     body: JSON.stringify(payload),
   });
+}
+
+export function updateAdminUserBackendAccess(
+  userId: string,
+  payload: {
+    tier: 'none' | 'limited' | 'temporary';
+    scopes?: BackendScope[];
+    durationHours?: number;
+    assignedScopeNote?: string;
+  }
+) {
+  return apiFetch<{ user: AuthUser }>(
+    `/api/admin/users/${encodeURIComponent(userId)}/backend-access`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export function deleteAdminUser(userId: string) {

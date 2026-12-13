@@ -17,7 +17,8 @@ function escapeCsv(val: unknown): string {
 }
 
 export default function AdminAuditPage() {
-  const { notify } = useAdminSession();
+  const { hasScope, notify } = useAdminSession();
+  const canViewOverview = hasScope('overview:read');
   const [logs, setLogs] = useState<AdminAuditLogRecord[]>([]);
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [severity, setSeverity] = useState<string>('all');
@@ -31,7 +32,7 @@ export default function AdminAuditPage() {
     try {
       const [logsRes, overviewRes] = await Promise.all([
         fetchAdminAuditLogs({ severity, q: search }),
-        fetchAdminOverview(),
+        canViewOverview ? fetchAdminOverview().catch(() => null) : Promise.resolve(null),
       ]);
       setLogs(logsRes.logs);
       setOverview(overviewRes);
@@ -40,7 +41,7 @@ export default function AdminAuditPage() {
     } finally {
       setLoading(false);
     }
-  }, [severity, search]);
+  }, [severity, search, canViewOverview]);
 
   useEffect(() => {
     void loadAuditData();

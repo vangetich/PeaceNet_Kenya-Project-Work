@@ -18,8 +18,12 @@ import { Button, SectionHeader, SegmentedControl, Surface } from '@/components/u
 type OperationsTab = 'reports' | 'alerts' | 'organizations';
 
 export default function AdminOperationsPage() {
-  const { notify } = useAdminSession();
-  const [tab, setTab] = useState<OperationsTab>('reports');
+  const { user, hasScope, notify } = useAdminSession();
+  const canTriage = hasScope('operations:triage');
+  const canOrgs = hasScope('operations:orgs');
+  const canDelete = hasScope('operations:delete');
+  const isFullAdmin = user.role === 'admin';
+  const [tab, setTab] = useState<OperationsTab>(canTriage ? 'reports' : 'organizations');
   const [data, setData] = useState<AdminOperationsResponse>({
     reports: [],
     nerveAlerts: [],
@@ -138,9 +142,15 @@ export default function AdminOperationsPage() {
               value={tab}
               onChange={setTab}
               options={[
-                { value: 'reports', label: `Field Signals (${data.reports.length})` },
-                { value: 'alerts', label: `Nerve Alerts (${data.nerveAlerts.length})` },
-                { value: 'organizations', label: `Partner Orgs (${data.organizations.length})` },
+                ...(canTriage
+                  ? [
+                      { value: 'reports' as const, label: `Field Signals (${data.reports.length})` },
+                      { value: 'alerts' as const, label: `Nerve Alerts (${data.nerveAlerts.length})` },
+                    ]
+                  : []),
+                ...(canOrgs
+                  ? [{ value: 'organizations' as const, label: `Partner Orgs (${data.organizations.length})` }]
+                  : []),
               ]}
             />
             <Button
@@ -175,8 +185,8 @@ export default function AdminOperationsPage() {
                   <th className="py-3 px-4 font-semibold">Signal &amp; County</th>
                   <th className="py-3 px-4 font-semibold">Priority</th>
                   <th className="py-3 px-4 font-semibold">Status</th>
-                  <th className="py-3 px-4 font-semibold">Visibility</th>
-                  <th className="py-3 px-4 font-semibold text-right">Action</th>
+                  {isFullAdmin && <th className="py-3 px-4 font-semibold">Visibility</th>}
+                  {canDelete && <th className="py-3 px-4 font-semibold text-right">Action</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
@@ -225,34 +235,38 @@ export default function AdminOperationsPage() {
                         <option value="resolved">Resolved</option>
                       </select>
                     </td>
-                    <td className="py-3 px-4">
-                      <select
-                        aria-label={`Visibility for ${report.title}`}
-                        value={report.visibility === 'restricted' ? 'restricted' : 'public'}
-                        disabled={busyId === report.id}
-                        onChange={(e) =>
-                          void handleReportPatch(report.id, {
-                            visibility: e.target.value as 'public' | 'restricted',
-                          })
-                        }
-                        className="px-2 py-1.5 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] cursor-pointer"
-                      >
-                        <option value="public">Public</option>
-                        <option value="restricted">Restricted</option>
-                      </select>
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <button
-                        type="button"
-                        disabled={busyId === report.id}
-                        onClick={() => void handleDeleteReport(report.id, report.title)}
-                        aria-label={`Delete ${report.title}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] text-[var(--ochre)] hover:bg-[var(--ochre-soft)] cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Delete</span>
-                      </button>
-                    </td>
+                    {isFullAdmin && (
+                      <td className="py-3 px-4">
+                        <select
+                          aria-label={`Visibility for ${report.title}`}
+                          value={report.visibility === 'restricted' ? 'restricted' : 'public'}
+                          disabled={busyId === report.id}
+                          onChange={(e) =>
+                            void handleReportPatch(report.id, {
+                              visibility: e.target.value as 'public' | 'restricted',
+                            })
+                          }
+                          className="px-2 py-1.5 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] cursor-pointer"
+                        >
+                          <option value="public">Public</option>
+                          <option value="restricted">Restricted</option>
+                        </select>
+                      </td>
+                    )}
+                    {canDelete && (
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          disabled={busyId === report.id}
+                          onClick={() => void handleDeleteReport(report.id, report.title)}
+                          aria-label={`Delete ${report.title}`}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] text-[var(--ochre)] hover:bg-[var(--ochre-soft)] cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Delete</span>
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

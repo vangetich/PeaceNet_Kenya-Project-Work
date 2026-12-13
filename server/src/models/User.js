@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { resolveEffectiveBackendAccess } from '../config/backendRoles.js';
 
 const userSchema = new mongoose.Schema(
   {
@@ -27,6 +28,17 @@ const userSchema = new mongoose.Schema(
       highContrast: { type: Boolean, default: false },
       lowBandwidth: { type: Boolean, default: false },
     },
+    backendAccess: {
+      tier: {
+        type: String,
+        enum: ['none', 'limited', 'temporary', 'full'],
+        default: undefined,
+      },
+      scopes: [{ type: String, trim: true, maxlength: 40 }],
+      expiresAt: { type: Date, default: null },
+      assignedScopeNote: { type: String, trim: true, maxlength: 200, default: '' },
+      grantedBy: { type: String, trim: true, maxlength: 160, default: '' },
+    },
   },
   { timestamps: true }
 );
@@ -53,6 +65,7 @@ userSchema.methods.toClientJSON = function toClientJSON() {
     languagePref: this.languagePref,
     visibility: this.visibility,
     accessibilityPrefs: this.accessibilityPrefs,
+    backendAccess: resolveEffectiveBackendAccess(this),
     createdAt: this.createdAt?.toISOString?.() || new Date().toISOString(),
     updatedAt: this.updatedAt?.toISOString?.() || new Date().toISOString(),
   };

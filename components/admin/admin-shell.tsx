@@ -6,8 +6,10 @@ import { usePathname } from 'next/navigation';
 import {
   Activity,
   ArrowLeft,
+  Clock,
   Contrast,
   FileSearch,
+  IdCard,
   Lock,
   LogIn,
   LogOut,
@@ -19,11 +21,19 @@ import {
   X,
 } from 'lucide-react';
 import type { AuthUser } from '@/lib/api-client';
+import {
+  BACKEND_ROLE_TEMPLATES,
+  formatRemainingTime,
+  type BackendScope,
+  type EffectiveBackendAccess,
+} from '@/lib/backend-roles';
 import { adminLogin, adminLogout, fetchCurrentSession } from '@/lib/admin-api';
 import { Button, Surface } from '@/components/ui/primitives';
 
 interface AdminSessionContextValue {
   user: AuthUser;
+  backendAccess: EffectiveBackendAccess;
+  hasScope: (scope: BackendScope) => boolean;
   notify: (message: string) => void;
   refreshSession: () => Promise<void>;
 }
@@ -42,33 +52,84 @@ const ADMIN_NAV_ITEMS: Array<{
   href: string;
   label: string;
   description: string;
+  requiredScopes?: BackendScope[];
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   {
     href: '/admin',
-    label: 'Backend Overview',
-    description: 'Runtime health, collection metrics & change map',
+    label: 'My Role Workspace',
+    description: 'Profile details, privileges & scoped briefing',
+    icon: IdCard,
+  },
+  {
+    href: '/admin/overview',
+    label: 'System Overview',
+    description: 'MongoDB health, Node.js runtime & counts',
+    requiredScopes: ['overview:read'],
     icon: Activity,
   },
   {
     href: '/admin/users',
     label: 'Users & Access Control',
-    description: 'Manage accounts, RBAC roles & admin permissions',
+    description: 'Roles & temporary backend passes',
+    requiredScopes: ['users:manage'],
     icon: Users,
   },
   {
     href: '/admin/operations',
     label: 'Operations & Moderation',
-    description: 'Moderate signals, verify alerts & certify partners',
+    description: 'Signals, alert triage & partner verification',
+    requiredScopes: ['operations:triage', 'operations:orgs'],
     icon: Sliders,
   },
   {
     href: '/admin/audit',
     label: 'Audit Trail & System',
-    description: 'Immutable logs, CSV export & server configuration',
+    description: 'Immutable logs & CSV compliance export',
+    requiredScopes: ['audit:read'],
     icon: FileSearch,
   },
 ];
+
+function fallbackAccessFromUser(user: AuthUser): EffectiveBackendAccess {
+  if (user.backendAccess) return user.backendAccess;
+  const isAdmin = user.role === 'admin';
+  const meta = BACKEND_ROLE_TEMPLATES[user.role] ?? BACKEND_ROLE_TEMPLATES.public_visitor;
+  return {
+    role: user.role,
+    categoryLabel: meta.categoryLabel,
+    tier: isAdmin ? 'full' : user.role === 'public_visitor' ? 'none' : 'limited',
+    hasAccess: user.role !== 'public_visitor',
+    isTemporary: false,
+    isExpired: false,
+    expiresAt: null,
+    scopes: isAdmin
+      ? [
+          'overview:read',
+          'users:manage',
+          'operations:triage',
+          'operations:orgs',
+          'operations:delete',
+          'audit:read',
+        ]
+      : user.role === 'policy_researcher'
+        ? ['overview:read', 'audit:read']
+        : user.role === 'cso_partner'
+          ? ['operations:orgs', 'operations:triage']
+          : user.role === 'field_monitor'
+            ? ['operations:triage']
+            : [],
+    allowedPages: isAdmin
+      ? ['/admin', '/admin/overview', '/admin/users', '/admin/operations', '/admin/audit']
+      : user.role === 'policy_researcher'
+        ? ['/admin', '/admin/overview', '/admin/audit']
+        : user.role === 'cso_partner' || user.role === 'field_monitor'
+          ? ['/admin', '/admin/operations']
+          : [],
+    assignedScopeNote: `${meta.categoryLabel} (${user.county})`,
+    grantedBy: 'Role Default Policy',
+  };
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -133,9 +194,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       const res = await adminLogin(email.trim(), password);
       setUser(res.user);
       setPassword('');
-      if (res.user.role !== 'admin') {
+      const resolved = fallbackAccessFromUser(res.user);
+      if (!resolved.hasAccess) {
         setAuthError(
-          `Signed in as "${res.user.role}", which is an everyday app role. A Secretariat Admin account is required for /admin.`
+          resolved.isExpired
+            ? `Your temporary backend pass expired on ${resolved.expiresAt}. Contact a Secretariat Administrator to renew it.`
+            : `Signed in as "${resolved.categoryLabel}". This role requires an active temporary pass to enter /admin.`
         );
       }
     } catch (err) {
@@ -158,20 +222,23 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     }
   };
 
-  // Loading state
   if (loading) {
     return (
       <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex items-center justify-center p-6">
         <div role="status" aria-live="polite" className="text-sm font-mono text-[var(--ink-muted)]">
-          Verifying PeaceNet Backend Admin session…
+          Verifying PeaceNet Backend Console access…
         </div>
       </div>
     );
   }
 
-  // Gate 1: Unauthenticated OR Gate 2: Everyday user (non-admin)
-  if (!user || user.role !== 'admin') {
-    const isEverydayUser = Boolean(user && user.role !== 'admin');
+  const effectiveAccess = user ? fallbackAccessFromUser(user) : null;
+
+  // Unauthenticated OR Authenticated without active backend privileges (or expired temporary pass)
+  if (!user || !effectiveAccess?.hasAccess) {
+    const isBlockedSignedIn = Boolean(user && !effectiveAccess?.hasAccess);
+    const isExpired = Boolean(effectiveAccess?.isExpired);
+
     return (
       <div className="min-h-screen bg-[var(--canvas)] text-[var(--ink)] flex flex-col">
         <a
@@ -191,7 +258,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 PeaceNet Kenya · Backend Console
               </div>
               <div className="text-[11px] font-mono text-[var(--ink-muted)] truncate">
-                Isolated Administration Area
+                Role-Scoped Administration Area
               </div>
             </div>
           </div>
@@ -207,119 +274,188 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <main
           id="admin-auth-main"
-          className="flex-1 flex items-center justify-center p-4 sm:p-6"
+          className="flex-1 px-4 sm:px-6 py-8 sm:py-12 max-w-4xl w-full mx-auto space-y-6"
         >
-          <Surface className="w-full max-w-md p-6 space-y-5">
-            <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-[var(--sage-soft)] text-[var(--accent)]">
-                {isEverydayUser ? (
-                  <>
-                    <ShieldAlert className="w-3.5 h-3.5 text-[var(--ochre)]" aria-hidden="true" />
-                    <span>ROLE ISOLATION ENFORCED</span>
-                  </>
-                ) : (
-                  <>
-                    <Lock className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>ADMIN AUTHENTICATION REQUIRED</span>
-                  </>
-                )}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <Surface className="lg:col-span-5 p-6 space-y-5">
+              <div className="space-y-2">
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-[var(--sage-soft)] text-[var(--accent)]">
+                  {isBlockedSignedIn ? (
+                    <>
+                      <ShieldAlert className="w-3.5 h-3.5 text-[var(--ochre)]" aria-hidden="true" />
+                      <span>{isExpired ? 'TEMPORARY ACCESS EXPIRED' : 'NO ACTIVE BACKEND PASS'}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>BACKEND SIGN-IN</span>
+                    </>
+                  )}
+                </div>
+                <h1 className="text-2xl font-semibold text-[var(--ink)]">
+                  {isBlockedSignedIn
+                    ? isExpired
+                      ? 'Temporary Access Expired'
+                      : 'Restricted Backend Area'
+                    : 'Sign In to Backend'}
+                </h1>
+                <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+                  {isBlockedSignedIn
+                    ? isExpired
+                      ? `Your temporary backend pass for ${user?.email} expired on ${effectiveAccess?.expiresAt?.slice(0, 16).replace('T', ' ')} UTC. Ask a Secretariat Administrator to renew it.`
+                      : `Signed in as ${user?.email} (${effectiveAccess?.categoryLabel}). This account currently has everyday public access only.`
+                    : 'Sign in with your PeaceNet account to open your personalized backend workspace template and active privileges.'}
+                </p>
               </div>
-              <h1 className="text-2xl font-semibold text-[var(--ink)]">
-                {isEverydayUser ? 'Restricted Backend Area' : 'Backend Console Sign In'}
-              </h1>
-              <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
-                {isEverydayUser
-                  ? `You are currently signed in as ${user?.email} (${user?.role}). Everyday app users cannot access backend administration pages or /api/admin/* endpoints.`
-                  : 'This isolated area is strictly reserved for PeaceNet Kenya Secretariat Administrators managing user roles, operational moderation, and system audit logs.'}
-              </p>
-            </div>
 
-            {isEverydayUser ? (
-              <div className="space-y-3 pt-2 border-t border-[var(--border)]">
-                <div className="flex flex-col sm:flex-row gap-2.5">
+              {isBlockedSignedIn ? (
+                <div className="flex flex-col sm:flex-row gap-2.5 pt-2 border-t border-[var(--border)]">
                   <Link
                     href="/"
                     className="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium rounded-md bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)] transition-colors"
                   >
                     <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-                    <span>Return to Public App</span>
+                    <span>Public App</span>
                   </Link>
                   <Button variant="secondary" onClick={() => void handleLogout()}>
                     <LogOut className="w-4 h-4" aria-hidden="true" />
                     <span>Sign Out</span>
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <form onSubmit={handleLogin} className="space-y-4">
-                <div>
-                  <label
-                    htmlFor="admin-email"
-                    className="block text-xs font-medium text-[var(--ink)] mb-1"
-                  >
-                    Secretariat Admin Email
-                  </label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    required
-                    autoComplete="username"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="admin@peacenetkenya.org"
-                    className="w-full px-3 py-2 text-sm rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="admin-password"
-                    className="block text-xs font-medium text-[var(--ink)] mb-1"
-                  >
-                    Password
-                  </label>
-                  <input
-                    id="admin-password"
-                    type="password"
-                    required
-                    minLength={8}
-                    autoComplete="current-password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="w-full px-3 py-2 text-sm rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)]"
-                  />
-                </div>
-
-                {authError && (
-                  <div
-                    role="alert"
-                    className="p-3 rounded-md bg-[var(--ochre-soft)] border border-[var(--ochre)]/40 text-xs text-[var(--ochre)]"
-                  >
-                    {authError}
+              ) : (
+                <form onSubmit={handleLogin} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="admin-email"
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      PeaceNet Account Email
+                    </label>
+                    <input
+                      id="admin-email"
+                      type="email"
+                      required
+                      autoComplete="username"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@peacenetkenya.org"
+                      className="w-full px-3 py-2 text-sm rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)]"
+                    />
                   </div>
-                )}
+                  <div>
+                    <label
+                      htmlFor="admin-password"
+                      className="block text-xs font-medium text-[var(--ink)] mb-1"
+                    >
+                      Password
+                    </label>
+                    <input
+                      id="admin-password"
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full px-3 py-2 text-sm rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)]"
+                    />
+                  </div>
 
-                <Button type="submit" disabled={submitting} className="w-full">
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span>{submitting ? 'Verifying…' : 'Sign In to Backend Console'}</span>
-                </Button>
-              </form>
-            )}
-          </Surface>
+                  {authError && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-md bg-[var(--ochre-soft)] border border-[var(--ochre)]/40 text-xs text-[var(--ochre)]"
+                    >
+                      {authError}
+                    </div>
+                  )}
+
+                  <Button type="submit" disabled={submitting} className="w-full">
+                    <LogIn className="w-4 h-4" aria-hidden="true" />
+                    <span>{submitting ? 'Verifying…' : 'Open My Backend Workspace'}</span>
+                  </Button>
+                </form>
+              )}
+            </Surface>
+
+            {/* Unambiguous Role Definition Reference Right on Entry Gate */}
+            <Surface className="lg:col-span-7 p-6 space-y-4">
+              <div className="pb-3 border-b border-[var(--border)]">
+                <h2 className="text-base font-semibold text-[var(--ink)]">
+                  Backend Access Categories &amp; Privilege Boundaries
+                </h2>
+                <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                  Each signed-in user receives a tailored minimalist entry template matching their exact permanent, limited, or temporary backend rights.
+                </p>
+              </div>
+              <div className="space-y-2.5">
+                {(
+                  ['admin', 'policy_researcher', 'cso_partner', 'field_monitor', 'public_visitor'] as const
+                ).map((roleKey) => {
+                  const meta = BACKEND_ROLE_TEMPLATES[roleKey];
+                  return (
+                    <div
+                      key={roleKey}
+                      className="p-3 rounded-md bg-[var(--canvas)] border border-[var(--border)] space-y-1"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-[var(--ink)]">
+                          {meta.categoryLabel}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${
+                            roleKey === 'admin'
+                              ? 'bg-[var(--accent)] text-[var(--accent-ink)]'
+                              : roleKey === 'public_visitor'
+                                ? 'bg-[var(--surface-muted)] text-[var(--ink-muted)]'
+                                : 'bg-[var(--sage-soft)] text-[var(--accent)]'
+                          }`}
+                        >
+                          {meta.tierBadge}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[var(--ink-muted)] leading-relaxed">
+                        {meta.summary}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </Surface>
+          </div>
         </main>
       </div>
     );
   }
+
+  const hasScope = (scope: BackendScope) => effectiveAccess.scopes.includes(scope);
+
+  const visibleNavItems = ADMIN_NAV_ITEMS.filter(
+    (item) =>
+      !item.requiredScopes || item.requiredScopes.some((scope) => effectiveAccess.scopes.includes(scope))
+  );
 
   const activeItem =
     ADMIN_NAV_ITEMS.find((item) =>
       item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href)
     ) ?? ADMIN_NAV_ITEMS[0];
 
+  const isRouteAllowed =
+    !activeItem.requiredScopes ||
+    activeItem.requiredScopes.some((scope) => effectiveAccess.scopes.includes(scope));
+
+  const tierLabel =
+    effectiveAccess.tier === 'full'
+      ? 'Full Backend Access'
+      : effectiveAccess.isTemporary
+        ? `Temporary · ${formatRemainingTime(effectiveAccess.expiresAt)}`
+        : 'Limited Backend Access';
+
   const renderNav = () => (
     <div className="flex flex-col h-full justify-between p-4 gap-5 overflow-y-auto">
       <div className="space-y-5">
-        <div className="pb-4 border-b border-[var(--border)] space-y-2">
+        <div className="pb-4 border-b border-[var(--border)] space-y-2.5">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-md bg-[var(--slate-accent)] text-white flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
@@ -329,7 +465,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 PeaceNet Backend
               </div>
               <div className="text-[11px] font-mono text-[var(--accent)] truncate">
-                Isolated Admin Console
+                {effectiveAccess.categoryLabel}
               </div>
             </div>
           </div>
@@ -344,9 +480,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
         <nav aria-label="Backend administration navigation" className="space-y-1.5">
           <div className="px-2.5 text-[11px] font-mono uppercase tracking-wider text-[var(--ink-muted)] font-semibold">
-            Backend Areas
+            Authorized Areas ({visibleNavItems.length})
           </div>
-          {ADMIN_NAV_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const isActive =
               item.href === '/admin' ? pathname === '/admin' : pathname.startsWith(item.href);
@@ -400,7 +536,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               {user.displayName || user.email}
             </div>
             <div className="text-[11px] font-mono text-[var(--accent)] truncate">
-              Role: {user.role}
+              {effectiveAccess.tier.toUpperCase()} · {user.county}
             </div>
           </div>
           <button
@@ -417,7 +553,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <AdminSessionContext.Provider value={{ user, notify, refreshSession }}>
+    <AdminSessionContext.Provider
+      value={{ user, backendAccess: effectiveAccess, hasScope, notify, refreshSession }}
+    >
       <div className="min-h-screen flex bg-[var(--canvas)] text-[var(--ink)]">
         <a
           href="#admin-main-content"
@@ -480,15 +618,26 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   {activeItem.label}
                 </div>
                 <div className="text-[11px] font-mono text-[var(--ink-muted)] truncate hidden sm:block">
-                  PeaceNet Kenya Isolated Backend · {pathname}
+                  {effectiveAccess.categoryLabel} · {pathname}
                 </div>
               </div>
             </div>
 
             <div className="flex items-center gap-2 shrink-0">
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-semibold bg-[var(--sage-soft)] text-[var(--accent)]">
-                <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Admin Isolated</span>
+              <span
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[11px] font-mono font-semibold ${
+                  effectiveAccess.isTemporary
+                    ? 'bg-[var(--ochre-soft)] text-[var(--ochre)]'
+                    : 'bg-[var(--sage-soft)] text-[var(--accent)]'
+                }`}
+              >
+                {effectiveAccess.isTemporary ? (
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span className="hidden sm:inline">{tierLabel}</span>
+                <span className="sm:hidden">{effectiveAccess.tier.toUpperCase()}</span>
               </span>
             </div>
           </header>
@@ -513,9 +662,33 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
           <main
             id="admin-main-content"
-            className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-[1280px] w-full mx-auto"
+            className="flex-1 px-4 sm:px-6 lg:px-8 py-6 sm:py-8 max-w-[1200px] w-full mx-auto"
           >
-            {children}
+            {isRouteAllowed ? (
+              children
+            ) : (
+              <Surface className="max-w-lg mx-auto p-6 space-y-4">
+                <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[var(--ochre)]">
+                  <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                  <span>OUTSIDE YOUR BACKEND PRIVILEGES</span>
+                </div>
+                <h1 className="text-xl font-semibold text-[var(--ink)]">
+                  This backend section is not included in your active access tier
+                </h1>
+                <p className="text-sm text-[var(--ink-muted)] leading-relaxed">
+                  You are signed in as <strong>{effectiveAccess.categoryLabel}</strong> (
+                  {effectiveAccess.tier} access). Return to your personalized role workspace to view
+                  your granted pages and scopes.
+                </p>
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md bg-[var(--accent)] text-[var(--accent-ink)] hover:bg-[var(--accent-hover)]"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Return to My Role Workspace</span>
+                </Link>
+              </Surface>
+            )}
           </main>
         </div>
       </div>

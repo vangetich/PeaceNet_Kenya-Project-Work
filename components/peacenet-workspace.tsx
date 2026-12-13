@@ -640,13 +640,19 @@ export function PeaceNetWorkspace({
                 <LogOut className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
-            {user.role === 'admin' && (
+            {(user.role === 'admin' || user.backendAccess?.hasAccess) && (
               <Link
                 href="/admin"
                 className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md bg-[var(--slate-accent)] text-white hover:opacity-95 transition-opacity"
               >
                 <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Open Backend Console</span>
+                <span>
+                  {user.role === 'admin'
+                    ? 'Backend Console · Full'
+                    : user.backendAccess?.isTemporary
+                      ? 'Backend Pass · Temp'
+                      : 'Backend Workspace'}
+                </span>
               </Link>
             )}
           </div>

@@ -6,6 +6,7 @@ import {
   validateReportModeration,
   validateRoleChange,
 } from './adminRoutes.js';
+import { BACKEND_SCOPES, resolveEffectiveBackendAccess } from '../config/backendRoles.js';
 
 test('validateRoleChange blocks self-demotion, invalid roles, and last-admin removal', () => {
   assert.equal(
@@ -85,4 +86,56 @@ test('buildIdFilter supports both ObjectId and externalId strings', () => {
   const oidFilter = buildIdFilter('507f1f77bcf86cd799439011');
   assert.ok(Array.isArray(oidFilter.$or));
   assert.equal(buildIdFilter(''), null);
+});
+
+test('resolveEffectiveBackendAccess enforces role tiers, temporary passes, and automatic expiry', () => {
+  const now = new Date('2026-12-13T12:00:00Z');
+
+  // Admin always has full permanent backend access
+  const adminAccess = resolveEffectiveBackendAccess({ role: 'admin' }, now);
+  assert.equal(adminAccess.hasAccess, true);
+  assert.equal(adminAccess.tier, 'full');
+  assert.ok(adminAccess.scopes.includes(BACKEND_SCOPES.USERS_MANAGE));
+
+  // Public visitor has no default backend access
+  const publicAccess = resolveEffectiveBackendAccess({ role: 'public_visitor' }, now);
+  assert.equal(publicAccess.hasAccess, false);
+  assert.equal(publicAccess.tier, 'none');
+
+  // Public visitor granted an active temporary pass receives scoped access (never users:manage)
+  const tempActive = resolveEffectiveBackendAccess(
+    {
+      role: 'public_visitor',
+      county: 'Nakuru',
+      backendAccess: {
+        tier: 'temporary',
+        scopes: [BACKEND_SCOPES.AUDIT_READ, BACKEND_SCOPES.USERS_MANAGE],
+        expiresAt: '2026-12-15T12:00:00Z',
+        assignedScopeNote: 'Q4 Audit Review',
+        grantedBy: 'admin@peacenetkenya.org',
+      },
+    },
+    now
+  );
+  assert.equal(tempActive.hasAccess, true);
+  assert.equal(tempActive.isTemporary, true);
+  assert.equal(tempActive.isExpired, false);
+  assert.deepEqual(tempActive.scopes, [BACKEND_SCOPES.AUDIT_READ]);
+  assert.deepEqual(tempActive.allowedPages, ['/admin', '/admin/audit']);
+
+  // Expired temporary pass is automatically denied
+  const tempExpired = resolveEffectiveBackendAccess(
+    {
+      role: 'field_monitor',
+      backendAccess: {
+        tier: 'temporary',
+        scopes: [BACKEND_SCOPES.OPERATIONS_TRIAGE],
+        expiresAt: '2026-12-12T12:00:00Z',
+      },
+    },
+    now
+  );
+  assert.equal(tempExpired.hasAccess, false);
+  assert.equal(tempExpired.isExpired, true);
+  assert.deepEqual(tempExpired.scopes, []);
 });

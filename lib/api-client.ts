@@ -1,6 +1,7 @@
 'use client';
 
 import { io, type Socket } from 'socket.io-client';
+import type { EffectiveBackendAccess } from './backend-roles';
 import type { LanguageCode, UserRole } from './types';
 
 export interface AuthUser {
@@ -15,6 +16,7 @@ export interface AuthUser {
   organizationId?: string;
   languagePref: LanguageCode;
   visibility?: 'public' | 'network';
+  backendAccess?: EffectiveBackendAccess;
   createdAt?: string;
   updatedAt?: string;
 }
