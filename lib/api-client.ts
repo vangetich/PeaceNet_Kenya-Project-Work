@@ -21,15 +21,28 @@ export interface AuthUser {
   updatedAt?: string;
 }
 
+export interface SessionMeta {
+  tokenVersion: number;
+  issuedAt: string;
+  lastActivityAt: string;
+  idleExpiresAt: string;
+  absoluteExpiresAt: string;
+  expiresAt: string;
+  idleTimeoutMinutes: number;
+  absoluteTimeoutHours: number;
+}
+
 export class ApiError extends Error {
   status: number;
+  code?: string;
   details?: string[];
 
-  constructor(message: string, status: number, details?: string[]) {
+  constructor(message: string, status: number, details?: string[], code?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.details = details;
+    this.code = code;
   }
 }
 
@@ -63,11 +76,12 @@ export async function apiFetch<T>(
   }
 
   if (!res.ok) {
-    const errObj = parsed as { error?: string; details?: string[] };
+    const errObj = parsed as { error?: string; code?: string; details?: string[] };
     throw new ApiError(
       errObj.error || `Request failed with HTTP ${res.status}`,
       res.status,
-      errObj.details
+      errObj.details,
+      errObj.code
     );
   }
 

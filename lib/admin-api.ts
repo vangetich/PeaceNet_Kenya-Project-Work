@@ -1,6 +1,6 @@
 'use client';
 
-import { apiFetch, type AuthUser } from './api-client';
+import { apiFetch, type AuthUser, type SessionMeta } from './api-client';
 import type {
   AdminRole,
   BackendAccessTier,
@@ -21,6 +21,7 @@ export type { AdminRole, BackendAccessTier, BackendScope, EffectiveBackendAccess
 export interface AdminMeResponse {
   user: AuthUser;
   backendAccess: EffectiveBackendAccess;
+  sessionMeta?: SessionMeta;
   roleCatalog: Array<{
     role: AdminRole;
     categoryLabel: string;
@@ -99,11 +100,18 @@ export interface AdminAuditLogRecord {
 }
 
 export function fetchCurrentSession() {
-  return apiFetch<{ user: AuthUser }>('/api/auth/me');
+  return apiFetch<{ user: AuthUser; sessionMeta?: SessionMeta }>('/api/auth/me');
+}
+
+export function sendSessionHeartbeat() {
+  return apiFetch<{ ok: boolean; user: AuthUser; sessionMeta?: SessionMeta }>(
+    '/api/auth/heartbeat',
+    { method: 'POST' }
+  );
 }
 
 export function adminLogin(email: string, password: string) {
-  return apiFetch<{ user: AuthUser }>('/api/auth/login', {
+  return apiFetch<{ user: AuthUser; sessionMeta?: SessionMeta }>('/api/auth/login', {
     method: 'POST',
     body: JSON.stringify({ email, password }),
   });
@@ -165,6 +173,13 @@ export function updateAdminUserBackendAccess(
       method: 'PATCH',
       body: JSON.stringify(payload),
     }
+  );
+}
+
+export function revokeAdminUserSessions(userId: string) {
+  return apiFetch<{ ok: boolean; user: AuthUser; tokenVersion: number }>(
+    `/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`,
+    { method: 'POST' }
   );
 }
 

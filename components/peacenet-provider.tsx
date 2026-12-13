@@ -59,6 +59,11 @@ import {
   type SmsDispatchRecord,
 } from '@/lib/sms-dispatch';
 import { maskSenderAlias } from '@/lib/nerve-centre';
+import {
+  broadcastSessionEvent,
+  purgeClientSensitiveCaches,
+  subscribeSessionEvents,
+} from '@/lib/session-sync';
 import { useOnlineStatus } from '@/hooks/use-online-status';
 import type {
   BackendCollisionAnalysisResult,
@@ -1612,6 +1617,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
         setUser(res.user);
         setRole(mapAuthRoleToUiRole(res.user.role));
         setBackendStatus('connected');
+        broadcastSessionEvent('LOGIN');
         void hydrateFromBackend();
         setLastNotice(
           language === 'sw'
@@ -1647,6 +1653,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
         setUser(res.user);
         setRole(mapAuthRoleToUiRole(res.user.role));
         setBackendStatus('connected');
+        broadcastSessionEvent('LOGIN');
         void hydrateFromBackend();
         setLastNotice(`Account created and signed in as ${res.user.displayName}.`);
         return { ok: true };
@@ -1662,15 +1669,44 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
     setAuthModalOpen(true);
   }, []);
 
+  const clearAuthenticatedClientState = useCallback(() => {
+    setUser(null);
+    setRole('public_visitor');
+    setAuditLogs([]);
+    setSmsDispatches([]);
+    purgeClientSensitiveCaches();
+  }, []);
+
   const handleSignOut = useCallback(async () => {
     try {
       await apiFetch('/api/auth/logout', { method: 'POST' });
     } catch {
       // Clear local state regardless
     }
-    setUser(null);
-    setLastNotice(language === 'sw' ? 'Umetoka kwenye akaunti.' : 'Signed out cleanly.');
-  }, [language]);
+    clearAuthenticatedClientState();
+    broadcastSessionEvent('LOGOUT', 'Signed out in another tab.');
+    setLastNotice(
+      language === 'sw'
+        ? 'Umetoka kwenye akaunti kwa usalama (rasimu za nje ya mtandao zimehifadhiwa).'
+        : 'Signed out cleanly. Staff caches cleared; unsynced field drafts remain safe.'
+    );
+  }, [clearAuthenticatedClientState, language]);
+
+  // Synchronize sign-out, revocation, and sign-in across open browser tabs
+  useEffect(() => {
+    return subscribeSessionEvents((evt) => {
+      if (
+        evt.type === 'LOGOUT' ||
+        evt.type === 'SESSION_REVOKED' ||
+        evt.type === 'SESSION_EXPIRED'
+      ) {
+        clearAuthenticatedClientState();
+        setLastNotice(evt.reason || 'Signed out in another tab.');
+      } else if (evt.type === 'LOGIN' || evt.type === 'ROLE_UPDATED') {
+        void hydrateFromBackend();
+      }
+    });
+  }, [clearAuthenticatedClientState, hydrateFromBackend]);
 
   const pendingSyncCount = useMemo(() => getPendingCount(offlineQueue), [offlineQueue]);
 

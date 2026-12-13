@@ -68,7 +68,7 @@ const AREA_CARDS: Array<{
 ];
 
 export default function AdminRoleEntryTemplatePage() {
-  const { user, backendAccess, hasScope, notify, refreshSession } = useAdminSession();
+  const { user, backendAccess, sessionMeta, hasScope, notify, refreshSession } = useAdminSession();
   const [meData, setMeData] = useState<AdminMeResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +122,7 @@ export default function AdminRoleEntryTemplatePage() {
 
   const activeUser = meData?.user ?? user;
   const activeAccess = meData?.backendAccess ?? backendAccess;
+  const activeSessionMeta = meData?.sessionMeta ?? sessionMeta;
   const template =
     BACKEND_ROLE_TEMPLATES[activeAccess.role] ?? BACKEND_ROLE_TEMPLATES.public_visitor;
   const summary = meData?.scopedSummary;
@@ -270,6 +271,15 @@ export default function AdminRoleEntryTemplatePage() {
               </span>
               <span aria-hidden="true">·</span>
               <span>Language: {activeUser.languagePref === 'sw' ? 'Kiswahili' : 'English'}</span>
+              {activeSessionMeta && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono text-[11px]">
+                    Session guard: {activeSessionMeta.idleTimeoutMinutes}m idle /{' '}
+                    {activeSessionMeta.absoluteTimeoutHours}h max
+                  </span>
+                </>
+              )}
             </div>
           </div>
 

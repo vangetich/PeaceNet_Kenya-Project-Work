@@ -264,6 +264,33 @@ export async function idbLoadCollection<T>(collectionName: string): Promise<T[]>
 }
 
 /**
+ * Deletes all cached records belonging to a single collection from IndexedDB
+ * (used on sign-out to purge sensitive staff caches while keeping unsynced outbox drafts intact).
+ */
+export async function idbClearCollection(collectionName: string): Promise<void> {
+  for (const [key, entry] of memoryRecords.entries()) {
+    if (entry.collection === collectionName) {
+      memoryRecords.delete(key);
+    }
+  }
+  if (!hasIndexedDB()) return;
+
+  try {
+    const db = await openPeaceNetDB();
+    const tx = db.transaction(STORE_RECORDS, 'readwrite');
+    const store = tx.objectStore(STORE_RECORDS);
+    const index = store.index('collection');
+    const keys = await idbRequestToPromise<IDBValidKey[]>(index.getAllKeys(collectionName));
+    for (const key of keys) {
+      store.delete(key);
+    }
+    await idbTransactionDone(tx);
+  } catch {
+    // Ignore storage errors during logout cleanup
+  }
+}
+
+/**
  * Replaces the durable sync outbox in IndexedDB (write-ahead mutation log).
  */
 export async function idbSaveOutbox(items: OfflineQueueItem[]): Promise<void> {

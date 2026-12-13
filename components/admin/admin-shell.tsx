@@ -20,19 +20,30 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { AuthUser } from '@/lib/api-client';
+import { ApiError, type AuthUser, type SessionMeta } from '@/lib/api-client';
 import {
   BACKEND_ROLE_TEMPLATES,
   formatRemainingTime,
   type BackendScope,
   type EffectiveBackendAccess,
 } from '@/lib/backend-roles';
-import { adminLogin, adminLogout, fetchCurrentSession } from '@/lib/admin-api';
+import {
+  adminLogin,
+  adminLogout,
+  fetchCurrentSession,
+  sendSessionHeartbeat,
+} from '@/lib/admin-api';
+import {
+  broadcastSessionEvent,
+  purgeClientSensitiveCaches,
+  subscribeSessionEvents,
+} from '@/lib/session-sync';
 import { Button, Surface } from '@/components/ui/primitives';
 
 interface AdminSessionContextValue {
   user: AuthUser;
   backendAccess: EffectiveBackendAccess;
+  sessionMeta: SessionMeta | null;
   hasScope: (scope: BackendScope) => boolean;
   notify: (message: string) => void;
   refreshSession: () => Promise<void>;
@@ -134,6 +145,7 @@ function fallbackAccessFromUser(user: AuthUser): EffectiveBackendAccess {
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [sessionMeta, setSessionMeta] = useState<SessionMeta | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [email, setEmail] = useState('');
@@ -153,12 +165,34 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const handleForcedSessionEnd = useCallback(
+    (reason: string, eventType: 'SESSION_REVOKED' | 'SESSION_EXPIRED' = 'SESSION_EXPIRED') => {
+      setUser(null);
+      setSessionMeta(null);
+      setAuthError(reason);
+      purgeClientSensitiveCaches();
+      broadcastSessionEvent(eventType, reason);
+    },
+    []
+  );
+
   const refreshSession = useCallback(async () => {
     try {
       const res = await fetchCurrentSession();
       setUser(res.user);
-    } catch {
+      setSessionMeta(res.sessionMeta ?? null);
+    } catch (err) {
       setUser(null);
+      setSessionMeta(null);
+      if (
+        err instanceof ApiError &&
+        err.status === 401 &&
+        err.code &&
+        ['SESSION_REVOKED', 'SESSION_IDLE_EXPIRED', 'SESSION_ABSOLUTE_EXPIRED'].includes(err.code)
+      ) {
+        purgeClientSensitiveCaches();
+        setAuthError(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -167,6 +201,86 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     void refreshSession();
   }, [refreshSession]);
+
+  // Cross-tab session synchronization (sign-out / revocation in one tab locks all tabs immediately)
+  useEffect(() => {
+    return subscribeSessionEvents((evt) => {
+      if (
+        evt.type === 'LOGOUT' ||
+        evt.type === 'SESSION_REVOKED' ||
+        evt.type === 'SESSION_EXPIRED'
+      ) {
+        setUser(null);
+        setSessionMeta(null);
+        purgeClientSensitiveCaches();
+        setAuthError(evt.reason || 'Your session was ended in another tab.');
+      } else if (evt.type === 'LOGIN' || evt.type === 'ROLE_UPDATED') {
+        setAuthError(null);
+        void refreshSession();
+      }
+    });
+  }, [refreshSession]);
+
+  // Live session watchdog: periodic heartbeat (60s while visible), focus/visibility check, and exact temp-pass expiry lock
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+
+    const verifyAlive = async () => {
+      if (cancelled || document.visibilityState === 'hidden') return;
+      try {
+        const res = await sendSessionHeartbeat();
+        if (!cancelled) {
+          setUser(res.user);
+          if (res.sessionMeta) setSessionMeta(res.sessionMeta);
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+          const isRevoked = err.code === 'SESSION_REVOKED';
+          handleForcedSessionEnd(
+            err.message || 'Your backend session expired. Please sign in again.',
+            isRevoked ? 'SESSION_REVOKED' : 'SESSION_EXPIRED'
+          );
+        }
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void verifyAlive();
+    }, 60_000);
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void verifyAlive();
+      }
+    };
+
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+
+    // Exact timer for temporary backend passes so access locks immediately at expiration
+    let tempExpiryTimer: number | null = null;
+    const access = fallbackAccessFromUser(user);
+    if (access.isTemporary && access.expiresAt) {
+      const remainingMs = new Date(access.expiresAt).getTime() - Date.now();
+      if (remainingMs <= 0) {
+        void refreshSession();
+      } else if (remainingMs < 24 * 60 * 60 * 1000) {
+        tempExpiryTimer = window.setTimeout(() => {
+          void refreshSession();
+        }, remainingMs + 500);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      if (tempExpiryTimer !== null) window.clearTimeout(tempExpiryTimer);
+    };
+  }, [user, handleForcedSessionEnd, refreshSession]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast);
@@ -193,7 +307,9 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     try {
       const res = await adminLogin(email.trim(), password);
       setUser(res.user);
+      setSessionMeta(res.sessionMeta ?? null);
       setPassword('');
+      broadcastSessionEvent('LOGIN');
       const resolved = fallbackAccessFromUser(res.user);
       if (!resolved.hasAccess) {
         setAuthError(
@@ -216,9 +332,12 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       // Clear local state regardless of network hiccup
     } finally {
       setUser(null);
+      setSessionMeta(null);
       setEmail('');
       setPassword('');
       setAuthError(null);
+      purgeClientSensitiveCaches();
+      broadcastSessionEvent('LOGOUT', 'Signed out in another tab.');
     }
   };
 
@@ -554,7 +673,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <AdminSessionContext.Provider
-      value={{ user, backendAccess: effectiveAccess, hasScope, notify, refreshSession }}
+      value={{
+        user,
+        backendAccess: effectiveAccess,
+        sessionMeta,
+        hasScope,
+        notify,
+        refreshSession,
+      }}
     >
       <div className="min-h-screen flex bg-[var(--canvas)] text-[var(--ink)]">
         <a

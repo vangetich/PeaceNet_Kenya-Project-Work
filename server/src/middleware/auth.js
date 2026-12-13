@@ -1,5 +1,12 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import {
+  evaluateSessionValidity,
+  getSessionPolicyConfig,
+  SESSION_ERROR_CODES,
+  shouldTouchSessionActivity,
+} from '../config/sessionPolicy.js';
 
 export const ROLES = {
   PUBLIC_VISITOR: 'public_visitor',
@@ -9,7 +16,7 @@ export const ROLES = {
   ADMIN: 'admin',
 };
 
-const JWT_COOKIE_NAME = 'peacenet_token';
+export const JWT_COOKIE_NAME = 'peacenet_token';
 
 function getJwtSecret() {
   return process.env.JWT_SECRET || 'peacenet_dev_secret_change_in_production_32chars';
@@ -26,18 +33,47 @@ export function extractToken(req) {
   return null;
 }
 
-export function setSessionCookie(res, userId) {
-  const token = jwt.sign({ sub: String(userId) }, getJwtSecret(), {
-    expiresIn: '7d',
-  });
+export function setSessionCookie(res, userOrId) {
+  const policy = getSessionPolicyConfig();
+  const userId = typeof userOrId === 'object' && userOrId !== null ? userOrId._id : userOrId;
+  const tokenVersion =
+    typeof userOrId === 'object' && userOrId !== null && Number.isInteger(userOrId.tokenVersion)
+      ? userOrId.tokenVersion
+      : 1;
+
+  const expiresInSec = Math.floor(policy.absoluteTimeoutMs / 1000);
+  const token = jwt.sign(
+    {
+      sub: String(userId),
+      tv: tokenVersion,
+      jti: crypto.randomUUID(),
+    },
+    getJwtSecret(),
+    { expiresIn: expiresInSec }
+  );
+
   res.cookie(JWT_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: policy.absoluteTimeoutMs,
     path: '/',
   });
-  return token;
+
+  const now = new Date();
+  return {
+    token,
+    sessionMeta: {
+      tokenVersion,
+      issuedAt: now.toISOString(),
+      lastActivityAt: now.toISOString(),
+      idleExpiresAt: new Date(now.getTime() + policy.idleTimeoutMs).toISOString(),
+      absoluteExpiresAt: new Date(now.getTime() + policy.absoluteTimeoutMs).toISOString(),
+      expiresAt: new Date(now.getTime() + Math.min(policy.idleTimeoutMs, policy.absoluteTimeoutMs)).toISOString(),
+      idleTimeoutMinutes: policy.idleMinutes,
+      absoluteTimeoutHours: policy.absoluteHours,
+    },
+  };
 }
 
 export function clearSessionCookie(res) {
@@ -49,46 +85,117 @@ export function clearSessionCookie(res) {
   });
 }
 
+/**
+ * Reusable server-side JWT + DB session verifier (used by Express middleware and Socket.io).
+ */
+export async function verifySessionToken(token, { touchActivity = true } = {}) {
+  if (!token) {
+    return {
+      ok: false,
+      code: SESSION_ERROR_CODES.MISSING_TOKEN,
+      error: 'Authentication required. Please sign in.',
+    };
+  }
+
+  let decoded;
+  try {
+    decoded = jwt.verify(token, getJwtSecret());
+  } catch (err) {
+    const isExpired = err?.name === 'TokenExpiredError';
+    return {
+      ok: false,
+      code: isExpired ? SESSION_ERROR_CODES.ABSOLUTE_EXPIRED : SESSION_ERROR_CODES.INVALID_TOKEN,
+      error: isExpired
+        ? 'Your session has expired. Please sign in again.'
+        : 'Invalid session token. Please sign in again.',
+    };
+  }
+
+  const user = await User.findById(decoded.sub).select('-passwordHash');
+  if (!user) {
+    return {
+      ok: false,
+      code: SESSION_ERROR_CODES.REVOKED,
+      error: 'User account no longer exists. Please sign in again.',
+    };
+  }
+
+  const now = new Date();
+  const policy = getSessionPolicyConfig();
+  const check = evaluateSessionValidity(decoded, user, now, policy);
+  if (!check.ok) {
+    return check;
+  }
+
+  if (touchActivity && shouldTouchSessionActivity(user.sessionState?.lastActivityAt, now, policy)) {
+    await User.updateOne(
+      { _id: user._id },
+      { $set: { 'sessionState.lastActivityAt': now } }
+    );
+    check.sessionMeta.lastActivityAt = now.toISOString();
+    const nextIdleMs = now.getTime() + policy.idleTimeoutMs;
+    const absMs = new Date(check.sessionMeta.absoluteExpiresAt).getTime();
+    check.sessionMeta.idleExpiresAt = new Date(nextIdleMs).toISOString();
+    check.sessionMeta.expiresAt = new Date(Math.min(nextIdleMs, absMs)).toISOString();
+  }
+
+  return {
+    ok: true,
+    user,
+    decoded,
+    sessionMeta: check.sessionMeta,
+  };
+}
+
 export async function authenticate(req, res, next) {
   try {
     const token = extractToken(req);
-    if (!token) {
-      return res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    const result = await verifySessionToken(token, { touchActivity: true });
+    if (!result.ok) {
+      if (token) clearSessionCookie(res);
+      return res.status(401).json({
+        error: result.error,
+        code: result.code,
+      });
     }
 
-    const decoded = jwt.verify(token, getJwtSecret());
-    const user = await User.findById(decoded.sub).select('-passwordHash');
-    if (!user) {
-      return res.status(401).json({ error: 'User account not found.' });
-    }
-
-    req.user = user;
-    next();
+    req.user = result.user;
+    req.sessionMeta = result.sessionMeta;
+    return next();
   } catch {
-    return res.status(401).json({ error: 'Invalid or expired session. Please sign in again.' });
+    clearSessionCookie(res);
+    return res.status(401).json({
+      error: 'Invalid or expired session. Please sign in again.',
+      code: SESSION_ERROR_CODES.INVALID_TOKEN,
+    });
   }
 }
 
-export async function optionalAuth(req, _res, next) {
+export async function optionalAuth(req, res, next) {
   try {
     const token = extractToken(req);
     if (token) {
-      const decoded = jwt.verify(token, getJwtSecret());
-      const user = await User.findById(decoded.sub).select('-passwordHash');
-      if (user) {
-        req.user = user;
+      const result = await verifySessionToken(token, { touchActivity: true });
+      if (result.ok) {
+        req.user = result.user;
+        req.sessionMeta = result.sessionMeta;
+      } else {
+        clearSessionCookie(res);
       }
     }
   } catch {
     // Proceed unauthenticated for public/optional endpoints
   }
-  next();
+  return next();
 }
 
 export function authorize(...allowedRoles) {
   return (req, res, next) => {
     if (!req.user) {
-      return res.status(401).json({ error: 'Authentication required.' });
+      return res.status(401).json({
+        error: 'Authentication required.',
+        code: SESSION_ERROR_CODES.MISSING_TOKEN,
+      });
     }
     if (req.user.role === ROLES.ADMIN || allowedRoles.includes(req.user.role)) {
       return next();

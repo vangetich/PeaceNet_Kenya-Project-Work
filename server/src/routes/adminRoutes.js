@@ -236,6 +236,7 @@ router.get('/me', async (req, res, next) => {
     res.json({
       user: req.user.toClientJSON(),
       backendAccess: access,
+      sessionMeta: req.sessionMeta,
       roleCatalog: Object.values(BACKEND_ROLE_DEFINITIONS),
       scopedSummary: {
         county,
@@ -412,6 +413,10 @@ router.patch(
       if (typeof req.body?.county === 'string' && req.body.county.trim().length >= 2) {
         target.county = req.body.county.trim().slice(0, 64);
       }
+      // Invalidate prior JWTs on any role transition (prevents privilege/session creep)
+      if (prevRole !== nextRole) {
+        target.bumpTokenVersion();
+      }
       await target.save();
 
       await AuditLog.create({
@@ -506,6 +511,8 @@ router.patch(
         assignedScopeNote,
         grantedBy: req.user.email,
       };
+      // Always rotate tokenVersion on pass revocation or scope modification to prevent stale sessions
+      target.bumpTokenVersion();
       await target.save();
 
       await AuditLog.create({
@@ -523,6 +530,47 @@ router.patch(
       });
 
       res.json({ user: target.toClientJSON() });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/admin/users/:id/revoke-sessions
+ * Immediately invalidates all active sessions for a user across all browsers/devices.
+ */
+router.post(
+  '/users/:id/revoke-sessions',
+  requireBackendScope(BACKEND_SCOPES.USERS_MANAGE),
+  async (req, res, next) => {
+    try {
+      const targetId = String(req.params.id || '').trim();
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ error: 'Invalid user ID format.' });
+      }
+
+      const target = await User.findById(targetId).select('-passwordHash');
+      if (!target) {
+        return res.status(404).json({ error: 'User account not found.' });
+      }
+
+      const nextVersion = target.bumpTokenVersion();
+      await target.save();
+
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'admin_sessions_revoked',
+        targetCollection: 'users',
+        targetId: target._id.toString(),
+        county: target.county,
+        severity: 'warning',
+        summary: `Admin ${req.user.email} revoked all active sessions for ${target.email} (tokenVersion -> ${nextVersion}).`,
+        metadata: { tokenVersion: nextVersion },
+      });
+
+      res.json({ ok: true, user: target.toClientJSON(), tokenVersion: nextVersion });
     } catch (err) {
       next(err);
     }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Clock, KeyRound, RefreshCw, Search, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
+import { Clock, KeyRound, LogOut, RefreshCw, Search, ShieldCheck, Trash2, UserCog, X } from 'lucide-react';
 import type { AuthUser } from '@/lib/api-client';
 import {
   BACKEND_ROLE_TEMPLATES,
@@ -13,6 +13,7 @@ import {
 import {
   deleteAdminUser,
   fetchAdminUsers,
+  revokeAdminUserSessions,
   updateAdminUserBackendAccess,
   updateAdminUserRole,
 } from '@/lib/admin-api';
@@ -126,6 +127,29 @@ export default function AdminUsersPage() {
       notify(`Updated ${target.email} role to "${nextRole}" (logged to audit trail).`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update user role.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleRevokeSessions = async (target: AuthUser) => {
+    if (
+      !window.confirm(
+        `Force sign out ${target.email} from all active devices and browsers? Their current session token will be invalidated immediately.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(target.id);
+    setError(null);
+    try {
+      const res = await revokeAdminUserSessions(target.id);
+      setUsers((prev) => prev.map((u) => (u.id === target.id ? res.user : u)));
+      notify(
+        `Force signed out ${target.email} across all devices (session version v${res.tokenVersion}).`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to revoke active sessions.');
     } finally {
       setBusyId(null);
     }
@@ -436,6 +460,17 @@ export default function AdminUsersPage() {
                             <span>Pass</span>
                           </button>
                         )}
+                        <button
+                          type="button"
+                          disabled={busyId === account.id || isSelf}
+                          onClick={() => void handleRevokeSessions(account)}
+                          aria-label={`Force sign out ${account.email}`}
+                          title="Invalidate all active sessions for this user across all devices"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-md border border-[var(--border)] bg-[var(--canvas)] text-[var(--ink)] hover:bg-[var(--surface-muted)] disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap"
+                        >
+                          <LogOut className="w-3.5 h-3.5 text-[var(--ochre)]" aria-hidden="true" />
+                          <span>Revoke</span>
+                        </button>
                         <button
                           type="button"
                           disabled={busyId === account.id || isSelf}

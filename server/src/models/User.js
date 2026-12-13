@@ -39,6 +39,12 @@ const userSchema = new mongoose.Schema(
       assignedScopeNote: { type: String, trim: true, maxlength: 200, default: '' },
       grantedBy: { type: String, trim: true, maxlength: 160, default: '' },
     },
+    tokenVersion: { type: Number, default: 1, min: 1 },
+    sessionState: {
+      sessionStartedAt: { type: Date, default: null },
+      lastActivityAt: { type: Date, default: null },
+      lastRevokedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );
@@ -49,6 +55,15 @@ userSchema.methods.comparePassword = function comparePassword(plainPassword) {
 
 userSchema.statics.hashPassword = function hashPassword(plainPassword) {
   return bcrypt.hash(plainPassword, 12);
+};
+
+userSchema.methods.bumpTokenVersion = function bumpTokenVersion(now = new Date()) {
+  this.tokenVersion = (Number.isInteger(this.tokenVersion) ? this.tokenVersion : 1) + 1;
+  this.sessionState = {
+    ...(this.sessionState?.toObject?.() ?? this.sessionState ?? {}),
+    lastRevokedAt: now,
+  };
+  return this.tokenVersion;
 };
 
 userSchema.methods.toClientJSON = function toClientJSON() {

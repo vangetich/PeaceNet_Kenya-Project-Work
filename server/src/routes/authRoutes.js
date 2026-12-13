@@ -4,6 +4,7 @@ import AuditLog from '../models/AuditLog.js';
 import {
   authenticate,
   clearSessionCookie,
+  optionalAuth,
   ROLES,
   setSessionCookie,
 } from '../middleware/auth.js';
@@ -46,6 +47,7 @@ router.post('/register', async (req, res, next) => {
       : ROLES.PUBLIC_VISITOR;
     const passwordHash = await User.hashPassword(password);
 
+    const now = new Date();
     const user = await User.create({
       name,
       email,
@@ -54,6 +56,11 @@ router.post('/register', async (req, res, next) => {
       county,
       languagePref,
       emailVerified: true,
+      tokenVersion: 1,
+      sessionState: {
+        sessionStartedAt: now,
+        lastActivityAt: now,
+      },
     });
 
     await AuditLog.create({
@@ -67,8 +74,8 @@ router.post('/register', async (req, res, next) => {
       summary: `Registered ${user.role} account for ${user.county} County.`,
     });
 
-    setSessionCookie(res, user._id);
-    return res.status(201).json({ user: user.toClientJSON() });
+    const { sessionMeta } = setSessionCookie(res, user);
+    return res.status(201).json({ user: user.toClientJSON(), sessionMeta });
   } catch (err) {
     next(err);
   }
@@ -88,20 +95,60 @@ router.post('/login', async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    setSessionCookie(res, user._id);
-    return res.json({ user: user.toClientJSON() });
+    const now = new Date();
+    user.sessionState = {
+      ...(user.sessionState?.toObject?.() ?? user.sessionState ?? {}),
+      sessionStartedAt: now,
+      lastActivityAt: now,
+    };
+    await user.save();
+
+    const { sessionMeta } = setSessionCookie(res, user);
+    return res.json({ user: user.toClientJSON(), sessionMeta });
   } catch (err) {
     next(err);
   }
 });
 
-router.post('/logout', (_req, res) => {
-  clearSessionCookie(res);
-  res.json({ ok: true });
+router.post('/logout', optionalAuth, async (req, res, next) => {
+  try {
+    let revoked = false;
+    if (req.user) {
+      req.user.bumpTokenVersion();
+      await req.user.save();
+      revoked = true;
+      await AuditLog.create({
+        actorId: req.user._id.toString(),
+        actorRole: req.user.role,
+        action: 'user_logged_out',
+        targetCollection: 'users',
+        targetId: req.user._id.toString(),
+        county: req.user.county,
+        severity: 'info',
+        summary: `User ${req.user.email} signed out and invalidated active session tokens.`,
+      });
+    }
+    clearSessionCookie(res);
+    return res.json({ ok: true, revoked });
+  } catch (err) {
+    clearSessionCookie(res);
+    next(err);
+  }
 });
 
 router.get('/me', authenticate, (req, res) => {
-  res.json({ user: req.user.toClientJSON() });
+  res.json({
+    user: req.user.toClientJSON(),
+    sessionMeta: req.sessionMeta,
+  });
+});
+
+router.post('/heartbeat', authenticate, (req, res) => {
+  res.json({
+    ok: true,
+    user: req.user.toClientJSON(),
+    sessionMeta: req.sessionMeta,
+  });
 });
 
 router.patch('/profile', authenticate, async (req, res, next) => {

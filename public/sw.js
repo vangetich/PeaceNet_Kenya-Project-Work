@@ -1,7 +1,7 @@
-const SHELL_CACHE = 'peacenet-shell-v6';
-const STATIC_CACHE = 'peacenet-static-v6';
-const DATA_CACHE = 'peacenet-data-v6';
-const REPORTS_CACHE = 'peacenet-nerve-reports-v6';
+const SHELL_CACHE = 'peacenet-shell-v7';
+const STATIC_CACHE = 'peacenet-static-v7';
+const DATA_CACHE = 'peacenet-data-v7';
+const REPORTS_CACHE = 'peacenet-nerve-reports-v7';
 const ACTIVE_CACHES = [SHELL_CACHE, STATIC_CACHE, DATA_CACHE, REPORTS_CACHE];
 
 // Precache static PWA icons and manifest only (never cache dev warmup HTML).
@@ -14,8 +14,24 @@ const SHELL_ASSETS = [
   '/apple-touch-icon.png',
 ];
 
+function isSensitiveNoCachePath(pathname) {
+  return (
+    pathname === '/admin' ||
+    pathname.startsWith('/admin/') ||
+    pathname.startsWith('/api/auth/') ||
+    pathname === '/api/auth' ||
+    pathname.startsWith('/api/admin/') ||
+    pathname === '/api/admin' ||
+    pathname.startsWith('/api/gbv-vault') ||
+    pathname.startsWith('/api/audit-logs') ||
+    pathname.startsWith('/api/bootstrap') ||
+    pathname.startsWith('/api/sms')
+  );
+}
+
 function isInternalOrBypassPath(pathname, request) {
   if (
+    isSensitiveNoCachePath(pathname) ||
     pathname.startsWith('/__aistudio_internal_control_plane') ||
     pathname.startsWith('/_aistudio-iframe.js') ||
     pathname === '/warmup.html' ||
@@ -92,6 +108,11 @@ self.addEventListener('message', (event) => {
   }
   if (event.data.type === 'PEACENET_TRIGGER_MANUAL_SYNC') {
     event.waitUntil(notifyClientsToSync('manual-sw-trigger', 'peacenet-nerve-sync'));
+  }
+  if (event.data.type === 'PEACENET_PURGE_AUTH_CACHES') {
+    event.waitUntil(
+      Promise.allSettled([caches.delete(DATA_CACHE), caches.delete(REPORTS_CACHE)])
+    );
   }
 });
 
