@@ -55,12 +55,23 @@ html.high-contrast button {
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    overflow-x: clip;
+  }
+
   body {
     background-color: var(--canvas);
     color: var(--ink);
     font-family: var(--font-jakarta), system-ui, sans-serif;
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+    overflow-wrap: break-word;
+  }
+
+  img, svg {
+    max-width: 100%;
   }
 
   h1, h2, h3 {

@@ -543,11 +543,24 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
 
   // Real-Time Socket.io Sync with Express + MongoDB Server
   useEffect(() => {
-    if (!isOnline) return;
     const socket = getPeaceNetSocket();
     if (!socket) return;
 
+    if (!isOnline) {
+      if (socket.connected) {
+        socket.disconnect();
+      }
+      return;
+    }
+
+    if (!socket.connected) {
+      socket.connect();
+    }
+
     const onConnect = () => setBackendStatus('connected');
+    const onDisconnect = () => {
+      if (!isOnline) setBackendStatus('offline_fallback');
+    };
     const onReportCreated = (report: FieldReport) => {
       setReports((prev) => mergeById([report], prev));
     };
@@ -574,6 +587,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
     };
 
     socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
     socket.on('report:created', onReportCreated);
     socket.on('report:updated', onReportUpdated);
     socket.on('collision:activated', onCollisionActivated);
@@ -584,6 +598,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
       socket.off('report:created', onReportCreated);
       socket.off('report:updated', onReportUpdated);
       socket.off('collision:activated', onCollisionActivated);

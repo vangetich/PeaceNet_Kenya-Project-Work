@@ -64,9 +64,12 @@ export function PWAInstallButton({
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-guide-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+          className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/45 p-3 sm:p-4 overflow-y-auto"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowGuide(false);
+          }}
         >
-          <div className="w-full max-w-md rounded-lg bg-[var(--surface)] border border-[var(--border)] p-6">
+          <div className="w-full max-w-md my-auto max-h-[90dvh] overflow-y-auto rounded-lg bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-6">
             <h3 id="pwa-guide-title" className="text-lg font-semibold text-[var(--ink)]">
               {language === 'sw'
                 ? 'Sakinisha PeaceNet Kenya kwa Matumizi Nje ya Mtandao'

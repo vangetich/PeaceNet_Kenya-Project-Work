@@ -292,8 +292,8 @@ export function PeaceNetHomePage({
           : 'Join as a CSO / CBO / Inter-Faith Partner',
       description:
         language === 'sw'
-          ? 'Unganisha shirika lako kwenye Saraka Hai ya Mtandao, pata mapendekezo ya miungano ya 1+1=3, na ushirikiane katika vyumba vya miradi na rasilimali za jamii.'
-          : 'Connect your organization into the Living Network Directory, receive 1+1=3 Coalition Matchmaker pairings, and collaborate inside shared teamwork rooms and capacity exchanges.',
+          ? 'Unganisha shirika lako kwenye Saraka Hai ya Mtandao, pata mapendekezo ya miungano ya Partnership, na ushirikiane katika vyumba vya miradi na rasilimali za jamii.'
+          : 'Connect your organization into the Living Network Directory, receive Partnership Coalition Matchmaker pairings, and collaborate inside shared teamwork rooms and capacity exchanges.',
       outcomes: `${organizationsCount} verified partners · ${activeCoalitions} active coalitions`,
       ctaLabel:
         language === 'sw'
@@ -1048,7 +1048,7 @@ export function PeaceNetTeamPage({
                         }`}
                       >
                         <div className="space-y-3">
-                          <div className="flex items-start gap-4">
+                          <div className="flex items-start gap-3 sm:gap-4">
                             {/* Passport-size Photo Area (35:45 aspect ratio) — ready for official staff portrait */}
                             <div
                               data-testid={`team-passport-slot-${member.id}`}
@@ -1098,10 +1098,10 @@ export function PeaceNetTeamPage({
                               </div>
                             </div>
                             <div className="min-w-0 flex-1">
-                              <h3 className="text-base font-semibold text-[var(--ink)] leading-snug">
+                              <h3 className="text-base font-semibold text-[var(--ink)] leading-snug break-words">
                                 {member.name}
                               </h3>
-                              <p className="text-xs font-medium text-[var(--accent)] mt-0.5">
+                              <p className="text-xs font-medium text-[var(--accent)] mt-0.5 break-words">
                                 {member.title}
                               </p>
                               <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-[var(--ink-muted)]">

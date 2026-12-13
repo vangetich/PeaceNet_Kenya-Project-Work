@@ -1896,14 +1896,14 @@ export function PartnershipHubPanel({
                 <ClipboardList className="w-4 h-4 text-[var(--accent)]" aria-hidden="true" />
                 <h3 className="text-lg font-semibold text-[var(--ink)]">Shared Task Board</h3>
               </div>
-              <form onSubmit={handleAddTask} className="flex flex-wrap items-center gap-2">
+              <form onSubmit={handleAddTask} className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                 <input
                   type="text"
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   placeholder="New shared task..."
                   aria-label="New shared task title"
-                  className="px-3 py-1.5 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] min-w-[190px]"
+                  className="px-3 py-2 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] w-full sm:w-auto sm:flex-1 sm:min-w-[190px]"
                 />
                 <input
                   type="text"
@@ -1911,7 +1911,7 @@ export function PartnershipHubPanel({
                   onChange={(e) => setNewTaskOrg(e.target.value)}
                   placeholder="Assigned partner..."
                   aria-label="Assigned partner organization"
-                  className="px-3 py-1.5 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] w-[160px]"
+                  className="px-3 py-2 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] w-full sm:w-[160px]"
                 />
                 <input
                   type="text"
@@ -1919,9 +1919,9 @@ export function PartnershipHubPanel({
                   onChange={(e) => setNewTaskDue(e.target.value)}
                   placeholder="Due window"
                   aria-label="Task due window"
-                  className="px-3 py-1.5 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] w-[110px]"
+                  className="px-3 py-2 text-xs rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] w-full sm:w-[110px]"
                 />
-                <Button type="submit" variant="primary" size="sm">
+                <Button type="submit" variant="primary" size="sm" className="w-full sm:w-auto">
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Add Task</span>
                 </Button>

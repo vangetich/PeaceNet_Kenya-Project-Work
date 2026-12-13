@@ -2,14 +2,11 @@ import { GoogleGenAI } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 import { normalizeAudioMimeType } from '@/lib/report-export';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
+function getGeminiClient(): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+  });
+}
 
 // Max ~6 MB base64 (~4.5 MB audio clip) for rural short incident logs
 const MAX_BASE64_LENGTH = 6_200_000;
@@ -20,7 +17,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'GEMINI_API_KEY is not configured on the server. Add your key in Settings > Secrets to transcribe field audio.',
+            'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in Vercel environment variables to transcribe field audio.',
         },
         { status: 503 }
       );
@@ -64,6 +61,7 @@ export async function POST(req: NextRequest) {
     }
 
     const transcribeModel = process.env.GEMINI_TRANSCRIBE_MODEL?.trim() || 'gemini-2.5-flash';
+    const ai = getGeminiClient();
     const response = await ai.models.generateContent({
       model: transcribeModel,
       contents: {

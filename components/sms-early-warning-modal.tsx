@@ -202,9 +202,12 @@ export function SmsEarlyWarningModal({
       aria-modal="true"
       aria-labelledby="sms-simulator-modal-title"
       data-testid="sms-simulator-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-2xl rounded-lg bg-[var(--surface)] border border-[var(--border)] p-6 my-8 space-y-5">
+      <div className="w-full max-w-2xl rounded-lg bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-6 my-4 sm:my-8 max-h-[92dvh] overflow-y-auto space-y-5">
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border)]">
           <div className="flex items-start gap-3">
             <span className="w-9 h-9 rounded-md bg-[var(--sage-soft)] text-[var(--accent)] flex items-center justify-center shrink-0 mt-0.5">

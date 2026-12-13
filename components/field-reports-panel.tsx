@@ -158,9 +158,12 @@ export function FieldReportModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="field-report-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-black/50 p-3 sm:p-4 overflow-y-auto"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-xl rounded-lg bg-[var(--surface)] border border-[var(--border)] p-6 my-8">
+      <div className="w-full max-w-xl rounded-lg bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-6 my-4 sm:my-8 max-h-[92dvh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-[var(--border)]">
           <div>
             <h2 id="field-report-modal-title" className="text-xl font-semibold text-[var(--ink)]">

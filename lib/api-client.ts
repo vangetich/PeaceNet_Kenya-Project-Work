@@ -116,8 +116,9 @@ export function getPeaceNetSocket(): Socket | null {
     sharedSocket = io(socketUrl, {
       withCredentials: true,
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 2000,
+      reconnectionAttempts: 12,
+      reconnectionDelay: 2500,
+      reconnectionDelayMax: 10000,
     });
   }
   return sharedSocket;

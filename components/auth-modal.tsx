@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock, LogIn, ShieldCheck, UserPlus, X } from 'lucide-react';
 import { ALL_47_KENYA_COUNTIES } from '@/lib/kenya-counties-47';
 import type { LanguageCode, UserRole } from '@/lib/types';
@@ -44,6 +44,15 @@ export function AuthModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   const isSw = language === 'sw';
@@ -77,12 +86,15 @@ export function AuthModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-4 bg-black/55 backdrop-blur-[2px] overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="peacenet-auth-modal-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden">
+      <div className="w-full max-w-md my-auto max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-xl">
         <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--border)] bg-[var(--canvas)]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[var(--accent)]" aria-hidden="true" />

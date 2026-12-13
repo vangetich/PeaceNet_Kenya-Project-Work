@@ -67,7 +67,7 @@ export function SectionHeader({
   id?: string;
 }) {
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between pb-4 border-b border-[var(--border)]">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between pb-4 border-b border-[var(--border)]">
       <div className="min-w-0">
         <h2
           id={id}
@@ -81,7 +81,7 @@ export function SectionHeader({
           </p>
         )}
       </div>
-      {action && <div className="flex items-center gap-2 shrink-0">{action}</div>}
+      {action && <div className="flex flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }

@@ -1,14 +1,11 @@
 import { GoogleGenAI } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-  httpOptions: {
-    headers: {
-      'User-Agent': 'aistudio-build',
-    },
-  },
-});
+function getGeminiClient(): GoogleGenAI {
+  return new GoogleGenAI({
+    apiKey: process.env.GEMINI_API_KEY,
+  });
+}
 
 const ALLOWED_ROLES = new Set([
   'field_monitor',
@@ -45,7 +42,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Gemini API key is not configured on the server. Please configure GEMINI_API_KEY in Settings > Secrets.',
+          'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Vercel environment variables to enable the Policy Assistant.',
       },
       { status: 503 }
     );
@@ -129,6 +126,7 @@ ${question}`;
 
   try {
     const modelName = process.env.GEMINI_MODEL?.trim() || 'gemini-2.5-flash';
+    const ai = getGeminiClient();
     const response = await ai.models.generateContent({
       model: modelName,
       contents: prompt,
@@ -159,7 +157,7 @@ ${question}`;
         : 502;
     return NextResponse.json(
       {
-        error: `Policy assistant request failed: ${message}. Verify your API key in Settings > Secrets if the issue persists.`,
+        error: `Policy assistant request failed: ${message}. Verify GEMINI_API_KEY in your deployment environment variables if the issue persists.`,
       },
       { status }
     );

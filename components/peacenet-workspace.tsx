@@ -230,6 +230,57 @@ export function PeaceNetWorkspace({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const topDropdownRef = useRef<HTMLDivElement | null>(null);
 
+  const sectionRouteMap = useMemo<Partial<Record<WorkspaceSection, string>>>(
+    () => ({
+      dashboard: '/',
+      home: '/home',
+      about: '/about',
+      team: '/team',
+      socials: '/socials',
+      nerve_centre: '/nerve-centre',
+      partnership_hub: '/partnerships',
+      governance: '/governance',
+      metrics: '/impact',
+    }),
+    []
+  );
+
+  // Sync browser Back/Forward navigation with active workspace section
+  useEffect(() => {
+    const pathToSection: Record<string, WorkspaceSection> = {
+      '/': 'dashboard',
+      '/home': 'home',
+      '/about': 'about',
+      '/team': 'team',
+      '/socials': 'socials',
+      '/nerve-centre': 'nerve_centre',
+      '/partnerships': 'partnership_hub',
+      '/governance': 'governance',
+      '/impact': 'metrics',
+    };
+    const handlePopState = () => {
+      const next = pathToSection[window.location.pathname];
+      if (next) setSelectedSection(next);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  // Close mobile drawer on Escape and prevent background scroll while open
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleEsc);
+    };
+  }, [mobileMenuOpen]);
+
   useEffect(() => {
     if (!topPeaceOpsOpen) return;
     const handleOutside = (e: MouseEvent) => {
@@ -271,9 +322,19 @@ export function PeaceNetWorkspace({
   const canLogSignal = canPerformAction(role, 'submit_field_report');
   const canExport = canPerformAction(role, 'export_research_data');
 
+  const syncUrlForSection = (section: WorkspaceSection) => {
+    if (typeof window === 'undefined') return;
+    const targetPath = sectionRouteMap[section];
+    if (targetPath && window.location.pathname !== targetPath) {
+      window.history.pushState({ section }, '', targetPath);
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSelectSection = (section: WorkspaceSection) => {
     setSelectedSection(section);
     setMobileMenuOpen(false);
+    syncUrlForSection(section);
   };
 
   const handleOnboardRole = (
@@ -284,6 +345,7 @@ export function PeaceNetWorkspace({
     setRole(targetRole);
     setSelectedSection(targetSection);
     setMobileMenuOpen(false);
+    syncUrlForSection(targetSection);
     notifyUser(notice);
   };
 
@@ -671,7 +733,7 @@ export function PeaceNetWorkspace({
           {/* Zone 2: Clean Institutional Page Links + Peace Operations Dropdown */}
           <nav
             aria-label="PeaceNet institutional pages"
-            className="hidden md:flex items-center gap-5 text-sm font-medium"
+            className="hidden md:flex items-center gap-3 lg:gap-4 xl:gap-5 text-sm font-medium"
           >
             {INSTITUTIONAL_SECTIONS.map((section) => {
               const isCurrent = activeSection === section;
@@ -720,7 +782,7 @@ export function PeaceNetWorkspace({
                   data-testid="top-peace-ops-dropdown"
                   role="region"
                   aria-label="Peace Operations role and offline alert triage menu"
-                  className="absolute right-0 mt-2.5 w-[340px] rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-lg p-4 space-y-3.5 z-50 text-left"
+                  className="absolute right-0 mt-2.5 w-[min(340px,calc(100vw-2rem))] max-h-[80dvh] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--surface)] shadow-lg p-4 space-y-3.5 z-50 text-left"
                 >
                   <div className="space-y-1.5 pb-3 border-b border-[var(--border)]">
                     <div className="flex items-center justify-between gap-2">
