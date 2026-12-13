@@ -474,7 +474,7 @@ export function GovernanceDialoguePanel({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent)] font-semibold">
-              1+1=3 Collision Architecture · Civic Governance &amp; Policy Reform
+              Research Architecture · Civic Governance &amp; Policy Reform
             </div>
             <p className="mt-1 text-sm font-medium text-[var(--ink)]">
               [Inclusive Community Dialogue Forums] + [Structured Policy &amp; Action Research] ={' '}
@@ -513,8 +513,8 @@ export function GovernanceDialoguePanel({
               id: 'research_collision',
               label:
                 moduleLang === 'sw'
-                  ? 'Utafiti wa Sera & Muunganiko 1+1=3'
-                  : 'Policy Research & 1+1=3 Brief Builder',
+                  ? 'Utafiti wa Sera & Muunganiko wa Research'
+                  : 'Policy & Research Brief Builder',
               icon: Scale,
             },
           ] as Array<{ id: GovernanceSubTab; label: string; icon: React.ComponentType<{ className?: string }> }>
@@ -1080,7 +1080,7 @@ export function GovernanceDialoguePanel({
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  <span>1+1=3 Collision Workspace · Evidence-to-Policy Traceability</span>
+                  <span>Research Workspace · Evidence-to-Policy Traceability</span>
                 </div>
                 <h2 className="text-xl font-semibold text-[var(--ink)]">
                   Link Nerve Centre Trends &amp; Community Dialogues into Draft Policy Briefs

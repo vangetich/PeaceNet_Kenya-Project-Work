@@ -784,7 +784,7 @@ export function composeTraceablePolicyBrief(input: {
     ``,
     `- **Target Authority:** ${input.targetLevel} (${input.targetCounty} Focus)`,
     `- **Prepared By:** ${input.researcherOrg || 'PeaceNet Kenya Policy & Action Research Desk'}`,
-    `- **1+1=3 Collision Formula:** [Inclusive Community Dialogue Forums] + [Structured Policy & Action Research] = [Evidence-Backed, People-Centred Governance Reform]`,
+    `- **Research Formula:** [Inclusive Community Dialogue Forums] + [Structured Policy & Action Research] = [Evidence-Backed, People-Centred Governance Reform]`,
     `- **Privacy Guarantee:** 100% Anonymized Nerve Centre Aggregates (All monitor phones/IDs stripped prior to synthesis)`,
     ``,
     `## Traceable Evidence Chain: Grassroots Voice -> Nerve Centre Trend -> Policy Reform`,
