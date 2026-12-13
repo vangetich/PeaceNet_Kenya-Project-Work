@@ -436,7 +436,7 @@ export function NerveCentrePanel({
     setSelectedAlertId(alertId);
     setSubTab('map_collision');
     onNotify(
-      `Verified ${target.county} (${target.constituency}) alert and triggered 1+1=3 Collision Panel on the 47-County Map.`
+      `Verified ${target.county} (${target.constituency}) alert and triggered Peace Panel on the 47-County Map.`
     );
   };
 
@@ -590,8 +590,8 @@ export function NerveCentrePanel({
         }
         description={
           language === 'sw'
-            ? 'Kuendeleza urithi wa kituo cha SMS cha 2007 kwa uthibitishaji tulivu wa kibinadamu, ramani ya kaunti 47, na Mfumo wa 1+1=3 Collision.'
-            : 'Modernizing PeaceNet Kenya’s 2007 SMS Nerve Centre: calm human verification, all 47 Kenyan counties, and the 1+1=3 Collision Engine turning ground signals into local de-escalation.'
+            ? 'Kuendeleza urithi wa kituo cha SMS cha 2007 kwa uthibitishaji tulivu wa kibinadamu, ramani ya kaunti 47, na Mfumo wa Peace.'
+            : 'Modernizing PeaceNet Kenya’s 2007 SMS Nerve Centre: calm human verification, all 47 Kenyan counties, and the Peace Engine turning ground signals into local de-escalation.'
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -601,7 +601,7 @@ export function NerveCentrePanel({
               onClick={() => setSubTab('map_collision')}
             >
               <MapPin className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>47-County Map & 1+1=3</span>
+              <span>47-County Map &amp; Peace</span>
             </Button>
             <Button
               variant={subTab === 'verification_queue' ? 'primary' : 'secondary'}
@@ -637,7 +637,7 @@ export function NerveCentrePanel({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
             <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent)] font-semibold">
-              1+1=3 Collision Architecture · 2007 SMS Nerve Centre Legacy
+              Peace Architecture · 2007 SMS Nerve Centre Legacy
             </div>
             <p className="text-sm font-medium text-[var(--ink)]">
               [Ground-Level SMS/Offline Field Reports] + [Interactive Kenya County Conflict &amp; Peace Map] ={' '}
@@ -691,7 +691,7 @@ export function NerveCentrePanel({
                   Interactive 47-County Kenya Geospatial Map
                 </h2>
                 <p className="text-xs text-[var(--ink-muted)]">
-                  Toggle peace-first and early-warning layers across all 47 Kenyan counties. Click any county or verified alert to open the 1+1=3 Collision Panel.
+                  Toggle peace-first and early-warning layers across all 47 Kenyan counties. Click any county or verified alert to open the Peace Panel.
                 </p>
               </div>
               <select
@@ -887,7 +887,7 @@ export function NerveCentrePanel({
             <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-[var(--ink)] uppercase tracking-wide">
-                  Verified County Signals &amp; Peace Milestones (Click to Open 1+1=3 Collision)
+                  Verified County Signals &amp; Peace Milestones (Click to Open Peace)
                 </h3>
                 <span className="text-[11px] font-mono text-[var(--ink-muted)]">
                   {verifiedAlerts.length} verified on map
@@ -974,7 +974,7 @@ export function NerveCentrePanel({
                   <div className="flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
                       <GitMerge className="w-4 h-4" aria-hidden="true" />
-                      1+1=3 Collision Panel
+                      Peace Panel
                     </span>
                     <span className="text-xs font-mono font-semibold text-[var(--accent)]">
                       Synergy {collisionPackage.synergyScore}%
@@ -1102,7 +1102,7 @@ export function NerveCentrePanel({
               </>
             ) : (
               <p className="text-xs text-[var(--ink-muted)]">
-                Select any verified county alert on the map to launch the 1+1=3 Collision Panel.
+                Select any verified county alert on the map to launch the Peace Panel.
               </p>
             )}
           </Surface>
@@ -1240,7 +1240,7 @@ export function NerveCentrePanel({
                           onClick={() => handleVerifyAlert(alert.id)}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Verify &amp; Launch 1+1=3 Map</span>
+                          <span>Verify &amp; Launch Peace Map</span>
                         </Button>
                       </div>
                     </div>

@@ -105,7 +105,7 @@ test('buildNerveCollisionPackage surfaces nearby CBOs, inter-faith leaders, play
   assert.ok(pkg.interFaithLeaders.length >= 2);
   assert.ok(pkg.mediationPlaybooks.length >= 1);
   assert.ok(pkg.emergentTasks.length >= 2);
-  assert.ok(pkg.formulaBanner.includes('1+1=3') || pkg.emergentSummary.includes('1+1=3'));
+  assert.ok(pkg.emergentSummary.includes('Peace'));
 
   const snapshots = computeKenya47Snapshots(
     SEED_NERVE_CENTRE_ALERTS,

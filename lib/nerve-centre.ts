@@ -612,8 +612,8 @@ export function buildNerveCollisionPackage(
   const leadPlaybook = mediationPlaybooks[0]?.title ?? 'Rapid Dialogue Protocol';
 
   const emergentSummary = alert.isPeaceFirstPositive
-    ? `1+1=3 Peace Amplification: Pairing this verified ${alert.constituency} peace milestone with ${leadCbo} and ${leadFaith} documents community-led gains across ${countyMeta?.region ?? alert.county}.`
-    : `1+1=3 Coordinated De-escalation: Pairing this ${alert.constituency} (${alert.county}) SMS/offline signal with ${leadCbo}, ${leadFaith}, and "${leadPlaybook}" unlocks trusted local mediation within ${interFaithLeaders[0]?.actor.rapidDispatchWindow ?? '2–4 hours'}.`;
+    ? `Peace Amplification: Pairing this verified ${alert.constituency} peace milestone with ${leadCbo} and ${leadFaith} documents community-led gains across ${countyMeta?.region ?? alert.county}.`
+    : `Peace Coordinated De-escalation: Pairing this ${alert.constituency} (${alert.county}) SMS/offline signal with ${leadCbo}, ${leadFaith}, and "${leadPlaybook}" unlocks trusted local mediation within ${interFaithLeaders[0]?.actor.rapidDispatchWindow ?? '2–4 hours'}.`;
 
   return {
     alert,

@@ -302,7 +302,7 @@ export function PeaceNetWorkspace({
     });
     await runBackendCollisionAnalysis(created);
     notifyUser(
-      `1+1=3 Collision mobilized for ${pkg.alert.county} (${pkg.alert.constituency}): ${pkg.emergentTasks.length} collaborative de-escalation tasks dispatched to ${pkg.nearbyCbos[0]?.org.name ?? 'county partners'}.`
+      `Peace mobilized for ${pkg.alert.county} (${pkg.alert.constituency}): ${pkg.emergentTasks.length} collaborative de-escalation tasks dispatched to ${pkg.nearbyCbos[0]?.org.name ?? 'county partners'}.`
     );
   };
 
