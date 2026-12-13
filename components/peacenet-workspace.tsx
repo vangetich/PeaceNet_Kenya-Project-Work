@@ -335,9 +335,6 @@ export function PeaceNetWorkspace({
         {/* Tailored Navigation */}
         <nav aria-label="PeaceNet primary navigation" className="space-y-4">
           <div className="space-y-1">
-            <div className="px-3 text-[11px] font-semibold text-[var(--ink-muted)]">
-              {language === 'sw' ? 'Taasisi ya PeaceNet' : 'PeaceNet Kenya'}
-            </div>
             {INSTITUTIONAL_SECTIONS.map((section) => {
               const Icon = SECTION_ICONS[section];
               const isActive = activeSection === section;
