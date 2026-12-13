@@ -11,3 +11,5 @@ coverage/
 !.env.example
 server/.env
 !server/.env.example
+playwright-report/
+test-results/
