@@ -702,7 +702,7 @@ export function buildPartnershipDirectoryPdfBytes(input: PartnershipSummaryPdfIn
     cmds = [];
     cursorY = PAGE_H - MARGIN - 10;
     pushText(
-      'PeaceNet Kenya - Partnership Directory & 1+1=3 Matchmaker Summary (Continued)',
+      'PeaceNet Kenya - Partnership Directory & Partnership Matchmaker Summary (Continued)',
       MARGIN,
       cursorY,
       10,
@@ -722,7 +722,7 @@ export function buildPartnershipDirectoryPdfBytes(input: PartnershipSummaryPdfIn
   pushRect(0, PAGE_H - 96, PAGE_W, 96, [0.15, 0.32, 0.23]);
   pushText('PEACENET KENYA · NETWORKING & PARTNERSHIP HUB', MARGIN, PAGE_H - 34, 9.5, 'F2', [0.85, 0.92, 0.87]);
   pushText(
-    'Partnership Directory & 1+1=3 Coalition Summary Report',
+    'Partnership Directory & Partnership Coalition Summary Report',
     MARGIN,
     PAGE_H - 58,
     17,
@@ -754,7 +754,7 @@ export function buildPartnershipDirectoryPdfBytes(input: PartnershipSummaryPdfIn
   if (input.matchResult) {
     const m = input.matchResult;
     ensureSpace(140);
-    pushText('1. Active 1+1=3 Coalition Matchmaker Recommendation', MARGIN, cursorY, 12.5, 'F2', [0.15, 0.32, 0.23]);
+    pushText('1. Active Partnership Coalition Matchmaker Recommendation', MARGIN, cursorY, 12.5, 'F2', [0.15, 0.32, 0.23]);
     cursorY -= 16;
 
     pushRect(MARGIN, cursorY - 72, PAGE_W - MARGIN * 2, 72, [0.96, 0.97, 0.95], [0.78, 0.84, 0.80]);

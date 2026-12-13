@@ -91,7 +91,7 @@ test('Partnership Directory and 1+1=3 Coalition Matchmaker export produces forma
   assert.ok(pdfText.startsWith('%PDF-1.4\n'));
   assert.ok(pdfText.includes('xref\n'));
   assert.ok(pdfText.trimEnd().endsWith('%%EOF'));
-  assert.ok(pdfText.includes('Active 1+1=3 Coalition Matchmaker Recommendation'));
+  assert.ok(pdfText.includes('Active Partnership Coalition Matchmaker Recommendation'));
   assert.ok(pdfText.includes('Filtered Living Network Directory'));
   assert.ok(pdfText.includes('Rift Valley Inter-Faith Dialogue Council'));
 });

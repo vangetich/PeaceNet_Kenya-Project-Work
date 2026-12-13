@@ -543,7 +543,7 @@ export const SEED_TEAMWORK_WORKSPACES: TeamworkWorkspaceRoom[] = [
     region: 'Rift Valley',
     thematicFocuses: ['conflict_transformation', 'youth', 'civic_education'],
     summary:
-      'Self-organizing 1+1=3 coalition pairing grassroots Kerio Valley elders with the Rift Valley Inter-Faith Dialogue Council and national policy researchers to secure dry-season watering accords and county funding.',
+      'Self-organizing Partnership coalition pairing grassroots Kerio Valley elders with the Rift Valley Inter-Faith Dialogue Council and national policy researchers to secure dry-season watering accords and county funding.',
     synergyScore: 95,
     status: 'active',
     createdAt: '2026-10-14T08:30:00Z',
@@ -629,7 +629,7 @@ export const SEED_TEAMWORK_WORKSPACES: TeamworkWorkspaceRoom[] = [
         uploadedAtLabel: '02 Dec 2026',
         notes: 'Defines transparent sub-grant sharing (65% grassroots CBO operations, 20% inter-faith mediation, 15% MEAL & advocacy).',
         contentPreview:
-          '# Kerio Valley 1+1=3 Coalition MOU\n- Grassroots CBO: Ward mobilization & borehole committees (65%)\n- Inter-Faith Council: Neutral mediation & rumor de-escalation (20%)\n- Policy Partner: County CIDP evidence & co-funding (15%)\n',
+          '# Kerio Valley Partnership Coalition MOU\n- Grassroots CBO: Ward mobilization & borehole committees (65%)\n- Inter-Faith Council: Neutral mediation & rumor de-escalation (20%)\n- Policy Partner: County CIDP evidence & co-funding (15%)\n',
       },
       {
         id: 'doc_k2',
@@ -777,9 +777,9 @@ export const SEED_CAPACITY_EXCHANGE: CapacityExchangeItem[] = [
     deadlineLabel: 'Rolling Quarterly · Next Review 30 Jan 2027',
     sustainabilityNote: 'Requires >=60% direct grassroots CBO budget allocation and shared financial capacity coaching.',
     summary:
-      'Open co-funding mechanism prioritizing 1+1=3 cross-sector coalitions (at least 1 local CBO + 1 inter-faith or NGO partner) tackling county cohesion, shared water corridors, or civic dialogue.',
+      'Open co-funding mechanism prioritizing Partnership cross-sector coalitions (at least 1 local CBO + 1 inter-faith or NGO partner) tackling county cohesion, shared water corridors, or civic dialogue.',
     actionChecklist: [
-      'Form a 2-to-3 partner coalition in the 1+1=3 Matchmaker',
+      'Form a 2-to-3 partner coalition in the Partnership Matchmaker',
       'Attach a transparent role assignment matrix from a Shared Teamwork Workspace',
       'Include a 12-month post-grant local sustainability plan',
     ],
@@ -1135,7 +1135,7 @@ export function computeCoalitionMatches(
 
   const collisionSummary =
     selected.length >= 2
-      ? `1+1=3 Cross-Sector Coalition (${sectorCount} sectors united): Pairing ${
+      ? `Partnership Cross-Sector Coalition (${sectorCount} sectors united): Pairing ${
           challenge.postingOrgName || 'your organization'
         } in ${countyInfo.county} with ${partnerLabels.join(' + ')} closes key capacity gaps while grounding policy and mediation in local community trust.`
       : `Collaborative Peace Coalition in ${countyInfo.county}: Connecting local community leadership with verified PeaceNet Kenya partner capacity.`;
@@ -1212,7 +1212,7 @@ export function buildWorkspaceFromMatch(match: CoalitionMatchResult): TeamworkWo
   const tasks: WorkspaceTaskItem[] = [
     {
       id: `${id}_t1`,
-      title: `Host 45-minute 1+1=3 kickoff alignment call for ${match.challenge.county} coalition`,
+      title: `Host 45-minute Partnership kickoff alignment call for ${match.challenge.county} coalition`,
       assignedOrg: roles[0].orgName,
       dueLabel: 'Within 48 hours',
       status: 'in_progress',
@@ -1260,7 +1260,7 @@ export function buildWorkspaceFromMatch(match: CoalitionMatchResult): TeamworkWo
         dateLabel: 'Kickoff Log · Today',
         recorder: roles[0].focalPerson,
         orgName: roles[0].orgName,
-        summary: `Coalition workspace launched via 1+1=3 Matchmaker (${match.synergyScore}% synergy) for "${match.challenge.title}".`,
+        summary: `Coalition workspace launched via Partnership Matchmaker (${match.synergyScore}% synergy) for "${match.challenge.title}".`,
         decisions: [
           `Confirm focal leads across all ${roles.length} partner organizations.`,
           'Upload local ward contact list and draft MOU into Shared Documents.',

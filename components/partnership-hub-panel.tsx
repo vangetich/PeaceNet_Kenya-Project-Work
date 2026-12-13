@@ -406,7 +406,7 @@ export function PartnershipHubPanel({
     );
     triggerBrowserDownload(pdfBytes, filename, 'application/pdf');
     onNotify?.(
-      `Downloaded formatted PDF report (${filteredDirectory.length} directory partners + ${matchResult.synergyScore}% 1+1=3 coalition match).`
+      `Downloaded formatted PDF report (${filteredDirectory.length} directory partners + ${matchResult.synergyScore}% Partnership coalition match).`
     );
   };
 
@@ -556,7 +556,7 @@ export function PartnershipHubPanel({
       capacityNeeds: org.capacityNeeds.length > 0 ? org.capacityNeeds : ['grant_cofunding', 'policy_research'],
     });
     setSubTab('matchmaker');
-    onNotify?.(`Loaded ${org.name} into the 1+1=3 Coalition Matchmaker.`);
+    onNotify?.(`Loaded ${org.name} into the Partnership Coalition Matchmaker.`);
   };
 
   const handleLaunchWorkspace = () => {
@@ -829,7 +829,7 @@ export function PartnershipHubPanel({
           </h1>
           <p className="text-sm text-[var(--ink-muted)] max-w-3xl leading-relaxed">
             {language === 'sw'
-              ? 'Kuimarisha CSOs, NGOs za ndani, CBOs, na makundi ya dini mbalimbali kupitia ushirikiano wa 1+1=3 na kubadilishana uwezo endelevu.'
+              ? 'Kuimarisha CSOs, NGOs za ndani, CBOs, na makundi ya dini mbalimbali kupitia ushirikiano wa Partnership na kubadilishana uwezo endelevu.'
               : 'Strengthening Kenyan CSOs, local NGOs, CBOs, and inter-faith peace groups through teamwork, transparent shared workspaces, and peer-to-peer institutional sustainability.'}
           </p>
         </div>
@@ -838,7 +838,7 @@ export function PartnershipHubPanel({
           {(
             [
               { id: 'directory', label: `Living Directory (${directory.length})`, icon: Building2 },
-              { id: 'matchmaker', label: '1+1=3 Matchmaker', icon: GitMerge },
+              { id: 'matchmaker', label: 'Partnership Matchmaker', icon: GitMerge },
               { id: 'workspaces', label: `Workspaces (${workspaces.length})`, icon: FolderKanban },
               { id: 'exchange', label: `Capacity Exchange (${exchangeItems.length})`, icon: BookOpen },
             ] as Array<{ id: HubSubTab; label: string; icon: React.ComponentType<{ className?: string }> }>
@@ -870,7 +870,7 @@ export function PartnershipHubPanel({
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
           <div>
             <div className="text-[11px] font-mono uppercase tracking-wider text-[var(--accent)] font-semibold">
-              1+1=3 Collision Architecture · Civil Society Teamwork Engine
+              Partnership Architecture · Civil Society Teamwork Engine
             </div>
             <p className="mt-1 text-sm font-medium text-[var(--ink)]">
               [Grassroots Organization Profiles] + [Collaborative Action Workspaces] ={' '}
@@ -1324,7 +1324,7 @@ export function PartnershipHubPanel({
                     onClick={() => handleMatchFromDirectory(org)}
                   >
                     <GitMerge className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Match in 1+1=3 Coalition</span>
+                    <span>Match in Partnership Coalition</span>
                   </Button>
                 </div>
               </Surface>
@@ -1367,7 +1367,7 @@ export function PartnershipHubPanel({
                 Post a Challenge or Peace Initiative
               </h2>
               <p className="text-xs text-[var(--ink-muted)] mt-1">
-                Our 1+1=3 Coalition Matchmaker pairs your organization with complementary sectors—uniting grassroots CBOs, inter-faith councils, and national policy partners.
+                Our Partnership Coalition Matchmaker pairs your organization with complementary sectors—uniting grassroots CBOs, inter-faith councils, and national policy partners.
               </p>
             </div>
 
@@ -1537,7 +1537,7 @@ export function PartnershipHubPanel({
               <div className="space-y-1">
                 <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
                   <Sparkles className="w-4 h-4" aria-hidden="true" />
-                  <span>1+1=3 Coalition Matchmaker Recommendation</span>
+                  <span>Partnership Coalition Matchmaker Recommendation</span>
                 </div>
                 <h2 className="text-xl font-semibold text-[var(--ink)]">
                   {matchResult.emergentCoalitionTitle}
