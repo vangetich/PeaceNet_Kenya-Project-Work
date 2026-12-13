@@ -4,10 +4,13 @@ import AuditLog from '../models/AuditLog.js';
 import {
   authenticate,
   clearSessionCookie,
+  issueSocketToken,
   optionalAuth,
   ROLES,
   setSessionCookie,
 } from '../middleware/auth.js';
+import { SESSION_ERROR_CODES } from '../config/sessionPolicy.js';
+import { revokeUserSockets } from '../services/socketSessionRegistry.js';
 
 const router = Router();
 
@@ -117,6 +120,11 @@ router.post('/logout', optionalAuth, async (req, res, next) => {
       req.user.bumpTokenVersion();
       await req.user.save();
       revoked = true;
+      await revokeUserSockets(req.app.get('io'), req.user._id.toString(), {
+        code: SESSION_ERROR_CODES.REVOKED,
+        reason: 'You signed out of your PeaceNet account.',
+        tokenVersion: req.user.tokenVersion,
+      });
       await AuditLog.create({
         actorId: req.user._id.toString(),
         actorRole: req.user.role,
@@ -148,6 +156,15 @@ router.post('/heartbeat', authenticate, (req, res) => {
     ok: true,
     user: req.user.toClientJSON(),
     sessionMeta: req.sessionMeta,
+  });
+});
+
+router.post('/socket-token', authenticate, (req, res) => {
+  const issued = issueSocketToken(req.user);
+  res.json({
+    token: issued.token,
+    expiresAt: issued.expiresAt,
+    tokenVersion: req.user.tokenVersion ?? 1,
   });
 });
 

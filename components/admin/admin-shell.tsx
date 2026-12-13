@@ -20,7 +20,14 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { ApiError, type AuthUser, type SessionMeta } from '@/lib/api-client';
+import {
+  ApiError,
+  getPeaceNetSocket,
+  syncPeaceNetSocketAuth,
+  type AuthUser,
+  type SessionMeta,
+  type SocketRevocationPayload,
+} from '@/lib/api-client';
 import {
   BACKEND_ROLE_TEMPLATES,
   formatRemainingTime,
@@ -281,6 +288,49 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       if (tempExpiryTimer !== null) window.clearTimeout(tempExpiryTimer);
     };
   }, [user, handleForcedSessionEnd, refreshSession]);
+
+  // Real-time Socket.io session binding for /admin: instant forced sign-out on revocation or role downgrade
+  const adminUserId = user?.id ?? null;
+  useEffect(() => {
+    const socket = getPeaceNetSocket();
+    if (!socket) return;
+
+    if (!adminUserId) {
+      void syncPeaceNetSocketAuth(false, { connectWhenAnonymous: false });
+      return;
+    }
+
+    const onSessionRevoked = (payload: SocketRevocationPayload) => {
+      socket.auth = {};
+      handleForcedSessionEnd(
+        payload?.reason || 'Your backend session was revoked. Please sign in again.',
+        'SESSION_REVOKED'
+      );
+    };
+
+    const onConnectError = (err: Error & { data?: { code?: string } }) => {
+      const code = err?.data?.code;
+      if (
+        code &&
+        ['SESSION_REVOKED', 'SESSION_IDLE_EXPIRED', 'SESSION_ABSOLUTE_EXPIRED'].includes(code)
+      ) {
+        socket.auth = {};
+        handleForcedSessionEnd(
+          err.message || 'Your backend session expired. Please sign in again.',
+          code === 'SESSION_REVOKED' ? 'SESSION_REVOKED' : 'SESSION_EXPIRED'
+        );
+      }
+    };
+
+    socket.on('session:revoked', onSessionRevoked);
+    socket.on('connect_error', onConnectError);
+    void syncPeaceNetSocketAuth(true);
+
+    return () => {
+      socket.off('session:revoked', onSessionRevoked);
+      socket.off('connect_error', onConnectError);
+    };
+  }, [adminUserId, handleForcedSessionEnd]);
 
   useEffect(() => {
     document.documentElement.classList.toggle('high-contrast', highContrast);

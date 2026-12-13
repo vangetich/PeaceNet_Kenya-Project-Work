@@ -4,6 +4,7 @@ import NerveCentreAlert from '../models/NerveCentreAlert.js';
 import SmsDispatch from '../models/SmsDispatch.js';
 import AuditLog from '../models/AuditLog.js';
 import { optionalAuth, ROLES } from '../middleware/auth.js';
+import { emitScopedEvent } from '../services/socketSessionRegistry.js';
 import {
   buildSandboxSmsReceipts,
   computeSmsSegmentCount,
@@ -102,7 +103,11 @@ nerveCentreRoutes.patch('/alerts/:id/verify', optionalAuth, async (req, res, nex
 
     const clientAlert = alert.toClientJSON();
     const io = req.app.get('io');
-    if (io) io.emit('nerve:alert_updated', clientAlert);
+    const isRestricted = alert.visibility === 'restricted' || alert.category === 'gbv_security';
+    emitScopedEvent(io, 'nerve:alert_updated', clientAlert, {
+      scope: isRestricted ? 'restricted' : 'public',
+      authorId: alert.authorId || null,
+    });
 
     res.json({ alert: clientAlert });
   } catch (err) {
@@ -166,9 +171,11 @@ smsWebhookRoutes.post('/', optionalAuth, async (req, res, next) => {
 
     const clientAlert = saved.toClientJSON();
     const io = req.app.get('io');
-    if (io && saved.visibility === 'public') {
-      io.emit('nerve:alert', clientAlert);
-    }
+    const isRestricted = saved.visibility === 'restricted' || saved.category === 'gbv_security';
+    emitScopedEvent(io, 'nerve:alert', clientAlert, {
+      scope: isRestricted ? 'restricted' : 'public',
+      authorId: saved.authorId || null,
+    });
 
     const accept = String(req.headers.accept || '').toLowerCase();
     if (saved.channel === 'ussd_gateway' && accept.includes('text/plain')) {
@@ -367,7 +374,7 @@ smsDispatchRoutes.post('/dispatch', optionalAuth, async (req, res, next) => {
 
     const clientDispatch = saved.toClientJSON();
     const io = req.app.get('io');
-    if (io) io.emit('sms:dispatched', clientDispatch);
+    emitScopedEvent(io, 'sms:dispatched', clientDispatch, { scope: 'staff' });
 
     return res.status(201).json({
       dispatch: clientDispatch,

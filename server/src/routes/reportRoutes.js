@@ -4,6 +4,7 @@ import AuditLog from '../models/AuditLog.js';
 import { authenticate, authorize, optionalAuth, ROLES } from '../middleware/auth.js';
 import { resolveCountyMeta, stripMonitorPii } from '../services/piiScrubber.js';
 import { analyzeReportCollision } from '../services/collisionEngine.js';
+import { emitScopedEvent } from '../services/socketSessionRegistry.js';
 
 const router = Router();
 
@@ -111,11 +112,13 @@ router.post('/', optionalAuth, async (req, res, next) => {
     });
 
     const io = req.app.get('io');
-    if (io) {
-      io.emit('report:created', clientReport);
-      if (analysis.collaborationTasks.length > 0) {
-        io.emit('tasks:generated', analysis.collaborationTasks);
-      }
+    const isRestricted = report.visibility === 'restricted' || report.category === 'gbv_security';
+    emitScopedEvent(io, 'report:created', clientReport, {
+      scope: isRestricted ? 'restricted' : 'public',
+      authorId: report.authorId || null,
+    });
+    if (io && !isRestricted && analysis.collaborationTasks.length > 0) {
+      io.emit('tasks:generated', analysis.collaborationTasks);
     }
 
     return res.status(201).json({
@@ -160,7 +163,11 @@ router.patch('/:id', optionalAuth, async (req, res, next) => {
 
     const clientReport = report.toClientJSON();
     const io = req.app.get('io');
-    if (io) io.emit('report:updated', clientReport);
+    const isRestricted = report.visibility === 'restricted' || report.category === 'gbv_security';
+    emitScopedEvent(io, 'report:updated', clientReport, {
+      scope: isRestricted ? 'restricted' : 'public',
+      authorId: report.authorId || null,
+    });
 
     return res.json({ report: clientReport });
   } catch (err) {

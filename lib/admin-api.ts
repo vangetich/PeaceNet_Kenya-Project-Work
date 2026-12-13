@@ -177,7 +177,12 @@ export function updateAdminUserBackendAccess(
 }
 
 export function revokeAdminUserSessions(userId: string) {
-  return apiFetch<{ ok: boolean; user: AuthUser; tokenVersion: number }>(
+  return apiFetch<{
+    ok: boolean;
+    user: AuthUser;
+    tokenVersion: number;
+    disconnectedSockets?: number;
+  }>(
     `/api/admin/users/${encodeURIComponent(userId)}/revoke-sessions`,
     { method: 'POST' }
   );

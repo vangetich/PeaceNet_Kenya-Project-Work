@@ -145,8 +145,12 @@ export default function AdminUsersPage() {
     try {
       const res = await revokeAdminUserSessions(target.id);
       setUsers((prev) => prev.map((u) => (u.id === target.id ? res.user : u)));
+      const socketNote =
+        typeof res.disconnectedSockets === 'number'
+          ? ` · ${res.disconnectedSockets} live socket${res.disconnectedSockets === 1 ? '' : 's'} disconnected`
+          : '';
       notify(
-        `Force signed out ${target.email} across all devices (session version v${res.tokenVersion}).`
+        `Force signed out ${target.email} across all devices (session v${res.tokenVersion}${socketNote}).`
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to revoke active sessions.');

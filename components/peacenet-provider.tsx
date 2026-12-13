@@ -5,8 +5,10 @@ import {
   apiFetch,
   ApiError,
   getPeaceNetSocket,
+  syncPeaceNetSocketAuth,
   uploadMediaDataUrl,
   type AuthUser,
+  type SocketRevocationPayload,
 } from '@/lib/api-client';
 import { analyzeFieldReportBackend } from '@/lib/collision-engine';
 import {
@@ -558,13 +560,41 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (!socket.connected) {
-      socket.connect();
-    }
-
     const onConnect = () => setBackendStatus('connected');
     const onDisconnect = () => {
       if (!isOnline) setBackendStatus('offline_fallback');
+    };
+    const onSessionRevoked = (payload: SocketRevocationPayload) => {
+      socket.auth = {};
+      setUser(null);
+      setRole('public_visitor');
+      setAuditLogs([]);
+      setSmsDispatches([]);
+      purgeClientSensitiveCaches();
+      const reason =
+        payload?.reason || 'Your session was ended on another device or by an administrator.';
+      broadcastSessionEvent('SESSION_REVOKED', reason);
+      setLastNotice(reason);
+    };
+    const onConnectError = (err: Error & { data?: { code?: string } }) => {
+      const code = err?.data?.code;
+      if (
+        code &&
+        ['SESSION_REVOKED', 'SESSION_IDLE_EXPIRED', 'SESSION_ABSOLUTE_EXPIRED'].includes(code)
+      ) {
+        socket.auth = {};
+        setUser(null);
+        setRole('public_visitor');
+        setAuditLogs([]);
+        setSmsDispatches([]);
+        purgeClientSensitiveCaches();
+        const reason = err.message || 'Your session expired. Please sign in again.';
+        broadcastSessionEvent(
+          code === 'SESSION_REVOKED' ? 'SESSION_REVOKED' : 'SESSION_EXPIRED',
+          reason
+        );
+        setLastNotice(reason);
+      }
     };
     const onReportCreated = (report: FieldReport) => {
       setReports((prev) => mergeById([report], prev));
@@ -593,6 +623,8 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
+    socket.on('session:revoked', onSessionRevoked);
+    socket.on('connect_error', onConnectError);
     socket.on('report:created', onReportCreated);
     socket.on('report:updated', onReportUpdated);
     socket.on('collision:activated', onCollisionActivated);
@@ -601,9 +633,13 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
     socket.on('forum:updated', onForumUpdated);
     socket.on('sms:dispatched', onSmsDispatched);
 
+    void syncPeaceNetSocketAuth(Boolean(user?.id), { connectWhenAnonymous: true });
+
     return () => {
       socket.off('connect', onConnect);
       socket.off('disconnect', onDisconnect);
+      socket.off('session:revoked', onSessionRevoked);
+      socket.off('connect_error', onConnectError);
       socket.off('report:created', onReportCreated);
       socket.off('report:updated', onReportUpdated);
       socket.off('collision:activated', onCollisionActivated);
@@ -612,7 +648,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
       socket.off('forum:updated', onForumUpdated);
       socket.off('sms:dispatched', onSmsDispatched);
     };
-  }, [isOnline]);
+  }, [isOnline, user?.id]);
 
   // Sync High Contrast & Language attributes on <html>
   useEffect(() => {

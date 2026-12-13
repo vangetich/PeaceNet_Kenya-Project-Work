@@ -116,6 +116,13 @@ export async function uploadMediaDataUrl(
   }
 }
 
+export interface SocketRevocationPayload {
+  code?: string;
+  reason?: string;
+  tokenVersion?: number | null;
+  revokedAt?: string;
+}
+
 let sharedSocket: Socket | null = null;
 
 export function getPeaceNetSocket(): Socket | null {
@@ -131,6 +138,7 @@ export function getPeaceNetSocket(): Socket | null {
         : `https://${rawUrl}`;
     sharedSocket = io(socketUrl, {
       withCredentials: true,
+      autoConnect: false,
       transports: ['websocket', 'polling'],
       reconnectionAttempts: 12,
       reconnectionDelay: 2500,
@@ -138,4 +146,45 @@ export function getPeaceNetSocket(): Socket | null {
     });
   }
   return sharedSocket;
+}
+
+/**
+ * Synchronizes the shared Socket.io connection with the user's current auth session.
+ * When authenticated, fetches a short-lived single-purpose handshake token via same-origin
+ * /api/auth/socket-token so cross-origin WebSockets (Vercel -> Render) bind cleanly to the
+ * server's tokenVersion and private user/role rooms without exposing the httpOnly cookie.
+ */
+export async function syncPeaceNetSocketAuth(
+  authenticated: boolean,
+  options: { connectWhenAnonymous?: boolean } = {}
+): Promise<Socket | null> {
+  const socket = getPeaceNetSocket();
+  if (!socket) return null;
+
+  if (!authenticated) {
+    socket.auth = {};
+    if (socket.connected) {
+      socket.disconnect();
+    }
+    if (options.connectWhenAnonymous) {
+      socket.connect();
+    }
+    return socket;
+  }
+
+  try {
+    const res = await apiFetch<{ token: string; expiresAt: string; tokenVersion: number }>(
+      '/api/auth/socket-token',
+      { method: 'POST' }
+    );
+    socket.auth = { token: res.token };
+  } catch {
+    socket.auth = {};
+  }
+
+  if (socket.connected) {
+    socket.disconnect();
+  }
+  socket.connect();
+  return socket;
 }

@@ -86,9 +86,42 @@ export function clearSessionCookie(res) {
 }
 
 /**
+ * Issues a short-lived (5-minute) single-purpose Socket.io handshake token tied to the
+ * user's current tokenVersion. Enables authenticated cross-origin WebSocket handshakes
+ * (e.g. Vercel frontend -> Render API) without ever exposing the httpOnly session cookie.
+ */
+export function issueSocketToken(user) {
+  const userId = typeof user === 'object' && user !== null ? user._id : user;
+  const tokenVersion =
+    typeof user === 'object' && user !== null && Number.isInteger(user.tokenVersion)
+      ? user.tokenVersion
+      : 1;
+  const ttlSeconds = 5 * 60;
+
+  const token = jwt.sign(
+    {
+      sub: String(userId),
+      tv: tokenVersion,
+      typ: 'socket',
+      jti: crypto.randomUUID(),
+    },
+    getJwtSecret(),
+    { expiresIn: ttlSeconds }
+  );
+
+  return {
+    token,
+    expiresAt: new Date(Date.now() + ttlSeconds * 1000).toISOString(),
+  };
+}
+
+/**
  * Reusable server-side JWT + DB session verifier (used by Express middleware and Socket.io).
  */
-export async function verifySessionToken(token, { touchActivity = true } = {}) {
+export async function verifySessionToken(
+  token,
+  { touchActivity = true, allowSocketToken = false } = {}
+) {
   if (!token) {
     return {
       ok: false,
@@ -108,6 +141,15 @@ export async function verifySessionToken(token, { touchActivity = true } = {}) {
       error: isExpired
         ? 'Your session has expired. Please sign in again.'
         : 'Invalid session token. Please sign in again.',
+    };
+  }
+
+  // Strictly prevent ephemeral socket tokens from being used on HTTP API endpoints
+  if (decoded?.typ === 'socket' && !allowSocketToken) {
+    return {
+      ok: false,
+      code: SESSION_ERROR_CODES.INVALID_TOKEN,
+      error: 'Socket handshake token cannot be used for HTTP API requests.',
     };
   }
 

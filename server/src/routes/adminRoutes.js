@@ -18,6 +18,8 @@ import {
   resolveEffectiveBackendAccess,
 } from '../config/backendRoles.js';
 import { authenticate, ROLES } from '../middleware/auth.js';
+import { SESSION_ERROR_CODES } from '../config/sessionPolicy.js';
+import { revokeUserSockets } from '../services/socketSessionRegistry.js';
 
 const router = Router();
 
@@ -419,6 +421,14 @@ router.patch(
       }
       await target.save();
 
+      if (prevRole !== nextRole) {
+        await revokeUserSockets(req.app.get('io'), target._id.toString(), {
+          code: SESSION_ERROR_CODES.REVOKED,
+          reason: `Your PeaceNet role was changed to "${nextRole}" by a Secretariat Administrator. Please sign in again.`,
+          tokenVersion: target.tokenVersion,
+        });
+      }
+
       await AuditLog.create({
         actorId: req.user._id.toString(),
         actorRole: req.user.role,
@@ -515,6 +525,15 @@ router.patch(
       target.bumpTokenVersion();
       await target.save();
 
+      await revokeUserSockets(req.app.get('io'), target._id.toString(), {
+        code: SESSION_ERROR_CODES.REVOKED,
+        reason:
+          tier === 'none'
+            ? 'Your backend access pass was revoked by a Secretariat Administrator.'
+            : 'Your backend access privileges were updated by a Secretariat Administrator. Please sign in again.',
+        tokenVersion: target.tokenVersion,
+      });
+
       await AuditLog.create({
         actorId: req.user._id.toString(),
         actorRole: req.user.role,
@@ -558,6 +577,16 @@ router.post(
       const nextVersion = target.bumpTokenVersion();
       await target.save();
 
+      const { disconnectedCount } = await revokeUserSockets(
+        req.app.get('io'),
+        target._id.toString(),
+        {
+          code: SESSION_ERROR_CODES.REVOKED,
+          reason: 'A Secretariat Administrator ended all active sessions for your account.',
+          tokenVersion: nextVersion,
+        }
+      );
+
       await AuditLog.create({
         actorId: req.user._id.toString(),
         actorRole: req.user.role,
@@ -566,11 +595,16 @@ router.post(
         targetId: target._id.toString(),
         county: target.county,
         severity: 'warning',
-        summary: `Admin ${req.user.email} revoked all active sessions for ${target.email} (tokenVersion -> ${nextVersion}).`,
-        metadata: { tokenVersion: nextVersion },
+        summary: `Admin ${req.user.email} revoked all active sessions for ${target.email} (tokenVersion -> ${nextVersion}, disconnected ${disconnectedCount} live socket(s)).`,
+        metadata: { tokenVersion: nextVersion, disconnectedSockets: disconnectedCount },
       });
 
-      res.json({ ok: true, user: target.toClientJSON(), tokenVersion: nextVersion });
+      res.json({
+        ok: true,
+        user: target.toClientJSON(),
+        tokenVersion: nextVersion,
+        disconnectedSockets: disconnectedCount,
+      });
     } catch (err) {
       next(err);
     }
@@ -609,6 +643,11 @@ router.delete(
       }
 
       await User.deleteOne({ _id: target._id });
+
+      await revokeUserSockets(req.app.get('io'), target._id.toString(), {
+        code: SESSION_ERROR_CODES.REVOKED,
+        reason: 'Your PeaceNet account was removed by a Secretariat Administrator.',
+      });
 
       await AuditLog.create({
         actorId: req.user._id.toString(),

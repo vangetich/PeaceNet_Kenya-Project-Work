@@ -35,6 +35,11 @@ import {
 } from './routes/safeguardingRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
+import {
+  canJoinWorkspaceRoom,
+  createSocketAuthMiddleware,
+  registerSocketSessionRooms,
+} from './services/socketSessionRegistry.js';
 
 dotenv.config();
 
@@ -143,11 +148,20 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-// Socket.io Real-Time Channels (Coalition Workspaces & National Observatory)
+// Socket.io Real-Time Channels (Session-Bound Handshake, Coalition Workspaces & Observatory)
+io.use(createSocketAuthMiddleware());
+
 io.on('connection', (socket) => {
+  registerSocketSessionRooms(socket);
+
   socket.on('workspace:join', (workspaceId) => {
-    if (typeof workspaceId === 'string' && /^[a-zA-Z0-9_-]{3,100}$/.test(workspaceId)) {
+    if (canJoinWorkspaceRoom(socket, workspaceId)) {
       socket.join(`workspace:${workspaceId}`);
+    } else {
+      socket.emit('workspace:denied', {
+        workspaceId,
+        error: 'Authentication required to join private coalition workspaces.',
+      });
     }
   });
 
