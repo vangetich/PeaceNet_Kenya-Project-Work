@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import WorkspaceMessage from '../models/WorkspaceMessage.js';
-import { optionalAuth } from '../middleware/auth.js';
+import { authenticate, authorize } from '../middleware/auth.js';
+import { STAFF_ROLES } from '../config/rbacPolicy.js';
 import { stripMonitorPii } from '../services/piiScrubber.js';
 
 const router = Router();
@@ -20,7 +21,11 @@ function broadcastSse(workspaceId, message) {
   }
 }
 
-router.get('/:workspaceId/messages', async (req, res, next) => {
+router.get(
+  '/:workspaceId/messages',
+  authenticate,
+  authorize(...STAFF_ROLES),
+  async (req, res, next) => {
   try {
     const cleanId = String(req.params.workspaceId || '').trim();
     if (!/^[a-zA-Z0-9_-]{3,100}$/.test(cleanId)) {
@@ -73,7 +78,11 @@ router.get('/:workspaceId/messages', async (req, res, next) => {
   }
 });
 
-router.post('/:workspaceId/messages', optionalAuth, async (req, res, next) => {
+router.post(
+  '/:workspaceId/messages',
+  authenticate,
+  authorize(...STAFF_ROLES),
+  async (req, res, next) => {
   try {
     const cleanId = String(req.params.workspaceId || '').trim();
     if (!/^[a-zA-Z0-9_-]{3,100}$/.test(cleanId)) {

@@ -137,6 +137,7 @@ interface PeaceNetContextValue {
   setAuthModalOpen: (open: boolean) => void;
   backendStatus: 'connecting' | 'connected' | 'offline_fallback';
   role: UserRole;
+  canSwitchWorkspaceRole: boolean;
   setRole: (role: UserRole) => void;
   language: LanguageCode;
   setLanguage: (lang: LanguageCode) => void;
@@ -279,7 +280,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
     'connecting'
   );
 
-  const [role, setRole] = useState<UserRole>('field_monitor');
+  const [role, setRole] = useState<UserRole>('public_visitor');
   const [language, setLanguage] = useState<LanguageCode>('en');
   const [highContrast, setHighContrast] = useState(false);
   const [lowBandwidth, setLowBandwidth] = useState(false);
@@ -389,8 +390,25 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
     [backendStatus, isOnline, refreshSyncStats, role, user?.uid]
   );
 
+  // Role switching is permitted ONLY for unauthenticated demo exploration or Secretariat Admins previewing roles.
+  // Signed-in non-admin users are strictly locked to their server-verified account role.
+  const canSwitchWorkspaceRole = !user || user.role === 'admin';
+
   const handleRoleChange = useCallback(
     (nextRole: UserRole) => {
+      if (user && user.role !== 'admin') {
+        const lockedRole = mapAuthRoleToUiRole(user.role);
+        setRole(lockedRole);
+        if (nextRole !== lockedRole) {
+          setLastNotice(
+            language === 'sw'
+              ? `Jukumu lako limefungwa kwa akaunti yako (${user.role.replace('_', ' ')}). Wasiliana na Msimamizi kubadilisha ruhusa.`
+              : `Workspace role is locked to your signed-in account (${user.role.replace('_', ' ')}). Sign out to preview demo roles or contact an Admin.`
+          );
+        }
+        return;
+      }
+
       setRole((prevRole) => {
         if (prevRole !== nextRole) {
           const entry = createAuditEntry({
@@ -412,7 +430,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
         return nextRole;
       });
     },
-    [user?.uid]
+    [language, user]
   );
 
   // Hydrate full PeaceNet state from Express + MongoDB (/api/bootstrap)
@@ -1754,6 +1772,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
       setAuthModalOpen,
       backendStatus,
       role,
+      canSwitchWorkspaceRole,
       setRole: handleRoleChange,
       language,
       setLanguage,
@@ -1818,6 +1837,7 @@ export function PeaceNetProvider({ children }: { children: React.ReactNode }) {
       authReady,
       backendStatus,
       cacheAllOfflineRecords,
+      canSwitchWorkspaceRole,
       clearPolicyMessages,
       collaborationTasks,
       collisions,

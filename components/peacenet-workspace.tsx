@@ -16,6 +16,7 @@ import {
   Handshake,
   HardDrive,
   Home,
+  Lock,
   LogIn,
   LogOut,
   Map as MapIcon,
@@ -165,6 +166,7 @@ export function PeaceNetWorkspace({
     setAuthModalOpen,
     backendStatus,
     role,
+    canSwitchWorkspaceRole,
     setRole,
     language,
     setLanguage,
@@ -343,11 +345,17 @@ export function PeaceNetWorkspace({
     targetSection: WorkspaceSection,
     notice: string
   ) => {
-    setRole(targetRole);
+    if (canSwitchWorkspaceRole) {
+      setRole(targetRole);
+    }
     setSelectedSection(targetSection);
     setMobileMenuOpen(false);
     syncUrlForSection(targetSection);
-    notifyUser(notice);
+    notifyUser(
+      canSwitchWorkspaceRole
+        ? notice
+        : `Opened ${t.nav[targetSection]}. Your workspace role remains locked to your signed-in account (${user?.role.replace('_', ' ')}).`
+    );
   };
 
   const handleMobilizeNerveCollision = async (pkg: NerveCollisionPackage) => {
@@ -441,9 +449,21 @@ export function PeaceNetWorkspace({
                 >
                   {t.roleLabel}
                 </label>
-                {role === 'field_monitor' && (
+                {!canSwitchWorkspaceRole ? (
+                  <span
+                    data-testid="role-locked-badge"
+                    className="inline-flex items-center gap-1 text-[10px] font-mono font-semibold text-[var(--accent)]"
+                  >
+                    <Lock className="w-3 h-3" aria-hidden="true" />
+                    <span>Account Locked</span>
+                  </span>
+                ) : user?.role === 'admin' ? (
                   <span className="text-[10px] font-mono font-medium text-[var(--accent)]">
-                    SMS & Offline
+                    Admin Preview
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-mono font-medium text-[var(--ink-muted)]">
+                    Demo Preview
                   </span>
                 )}
               </div>
@@ -451,8 +471,9 @@ export function PeaceNetWorkspace({
               <select
                 id="role-selector"
                 value={role}
+                disabled={!canSwitchWorkspaceRole}
                 onChange={(e) => setRole(e.target.value as UserRole)}
-                className="w-full px-3 py-2 text-sm font-medium rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)] cursor-pointer"
+                className="w-full px-3 py-2 text-sm font-medium rounded-md bg-[var(--surface)] border border-[var(--border)] text-[var(--ink)] disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer"
               >
                 {ALL_ROLES.map((r) => (
                   <option key={r} value={r}>
@@ -818,8 +839,9 @@ export function PeaceNetWorkspace({
                       id="top-role-selector"
                       data-testid="top-role-selector"
                       value={role}
+                      disabled={!canSwitchWorkspaceRole}
                       onChange={(e) => setRole(e.target.value as UserRole)}
-                      className="w-full px-2.5 py-1.5 text-xs font-medium rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] cursor-pointer"
+                      className="w-full px-2.5 py-1.5 text-xs font-medium rounded-md bg-[var(--canvas)] border border-[var(--border)] text-[var(--ink)] disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer"
                     >
                       {ALL_ROLES.map((r) => (
                         <option key={r} value={r}>
@@ -827,6 +849,11 @@ export function PeaceNetWorkspace({
                         </option>
                       ))}
                     </select>
+                    {!canSwitchWorkspaceRole && (
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        Locked to your signed-in PeaceNet account ({user?.email}).
+                      </p>
+                    )}
                   </div>
 
                   {/* Highlighted Field Monitor Role Card inside Top Nav Dropdown */}
@@ -836,13 +863,19 @@ export function PeaceNetWorkspace({
                         {t.roles.field_monitor.name}
                       </span>
                       {role !== 'field_monitor' ? (
-                        <button
-                          type="button"
-                          onClick={() => setRole('field_monitor')}
-                          className="text-[11px] font-medium text-[var(--accent)] underline underline-offset-2 cursor-pointer"
-                        >
-                          Switch Role
-                        </button>
+                        canSwitchWorkspaceRole ? (
+                          <button
+                            type="button"
+                            onClick={() => setRole('field_monitor')}
+                            className="text-[11px] font-medium text-[var(--accent)] underline underline-offset-2 cursor-pointer"
+                          >
+                            Switch Role
+                          </button>
+                        ) : (
+                          <span className="text-[10px] font-mono text-[var(--ink-muted)]">
+                            Role Locked
+                          </span>
+                        )
                       ) : (
                         <span className="text-[10px] font-mono text-[var(--accent)]">Active Role</span>
                       )}

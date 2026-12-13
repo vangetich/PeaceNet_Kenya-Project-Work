@@ -2,6 +2,11 @@ import { Router } from 'express';
 import FieldReport from '../models/FieldReport.js';
 import AuditLog from '../models/AuditLog.js';
 import { authenticate, authorize, optionalAuth, ROLES } from '../middleware/auth.js';
+import {
+  canPersistCollisionTasks,
+  OPERATIONS_ROLES,
+  resolveSafeReportVisibility,
+} from '../config/rbacPolicy.js';
 import { resolveCountyMeta, stripMonitorPii } from '../services/piiScrubber.js';
 import { analyzeReportCollision } from '../services/collisionEngine.js';
 import { emitScopedEvent } from '../services/socketSessionRegistry.js';
@@ -81,7 +86,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
       status: 'new',
       authorId: actorId,
       authorName: actorName,
-      visibility: body.visibility === 'restricted' ? 'restricted' : 'public',
+      visibility: resolveSafeReportVisibility(req.user, body.visibility, body.category),
       audioClipId: body.audioClipId || undefined,
       audioUrl: body.audioUrl || undefined,
       audioDurationSec: typeof body.audioDurationSec === 'number' ? body.audioDurationSec : undefined,
@@ -108,7 +113,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
     const clientReport = report.toClientJSON();
     const analysis = await analyzeReportCollision(clientReport, {
       actorId,
-      persistTasks: true,
+      persistTasks: canPersistCollisionTasks(req.user),
     });
 
     const io = req.app.get('io');
@@ -130,7 +135,7 @@ router.post('/', optionalAuth, async (req, res, next) => {
   }
 });
 
-router.patch('/:id', optionalAuth, async (req, res, next) => {
+router.patch('/:id', authenticate, authorize(...OPERATIONS_ROLES), async (req, res, next) => {
   try {
     const report = await findReportByAnyId(req.params.id);
     if (!report) {

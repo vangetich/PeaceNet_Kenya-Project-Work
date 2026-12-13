@@ -282,9 +282,10 @@ export function SmsDispatchPanel({
                   RBAC Safeguard: Outbound SMS Broadcast Restricted
                 </p>
                 <p className="text-[var(--ink-muted)] leading-relaxed">
-                  Your current role (<span className="font-mono">{role}</span>) has read-only access to delivery receipts and CSV audit exports. Switch to{' '}
-                  <span className="font-semibold text-[var(--ink)]">Field Monitor</span> or{' '}
-                  <span className="font-semibold text-[var(--ink)]">CSO / CBO Partner</span> in the Workspace Role selector to send emergency SMS broadcasts.
+                  Your current role (<span className="font-mono">{role}</span>) does not have permission to broadcast emergency SMS alerts. Sign in with an authorized{' '}
+                  <span className="font-semibold text-[var(--ink)]">Field Monitor</span>,{' '}
+                  <span className="font-semibold text-[var(--ink)]">CSO / CBO Partner</span>, or{' '}
+                  <span className="font-semibold text-[var(--ink)]">Secretariat Admin</span> account to dispatch emergency SMS alerts.
                 </p>
               </div>
             </div>

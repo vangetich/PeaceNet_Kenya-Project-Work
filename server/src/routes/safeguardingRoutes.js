@@ -7,7 +7,13 @@ import CollisionLink from '../models/CollisionLink.js';
 import CollaborationTask from '../models/CollaborationTask.js';
 import InclusiveForum from '../models/InclusiveForum.js';
 import SmsDispatch from '../models/SmsDispatch.js';
-import { authenticate, optionalAuth, ROLES } from '../middleware/auth.js';
+import { authenticate, authorize, optionalAuth, ROLES } from '../middleware/auth.js';
+import {
+  canSyncOutboxItem,
+  POLICY_BRIEF_ROLES,
+  resolveSafeReportVisibility,
+  STAFF_ROLES,
+} from '../config/rbacPolicy.js';
 import { resolveCountyMeta, stripMonitorPii } from '../services/piiScrubber.js';
 
 // =========================================================================
@@ -95,7 +101,11 @@ policyBriefRoutes.get('/', async (_req, res, next) => {
   }
 });
 
-policyBriefRoutes.post('/', optionalAuth, async (req, res, next) => {
+policyBriefRoutes.post(
+  '/',
+  authenticate,
+  authorize(...POLICY_BRIEF_ROLES),
+  async (req, res, next) => {
   try {
     const body = req.body || {};
     if (!body.title || !body.markdownDocument) {
@@ -124,7 +134,7 @@ policyBriefRoutes.post('/', optionalAuth, async (req, res, next) => {
 // =========================================================================
 export const auditLogRoutes = Router();
 
-auditLogRoutes.get('/', optionalAuth, async (req, res, next) => {
+auditLogRoutes.get('/', authenticate, authorize(...STAFF_ROLES), async (req, res, next) => {
   try {
     const limit = Math.min(Number(req.query.limit) || 120, 250);
     const docs = await AuditLog.find({}).sort({ timestamp: -1 }).limit(limit);
@@ -134,14 +144,14 @@ auditLogRoutes.get('/', optionalAuth, async (req, res, next) => {
   }
 });
 
-auditLogRoutes.post('/', optionalAuth, async (req, res, next) => {
+auditLogRoutes.post('/', authenticate, async (req, res, next) => {
   try {
     const body = req.body || {};
     const summaryClean = stripMonitorPii(body.summary || 'Safeguarding event logged.').sanitizedText;
     const entry = await AuditLog.create({
       externalId: body.id || `aud_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
-      actorId: req.user ? req.user._id.toString() : String(body.actorId || 'local_client'),
-      actorRole: req.user ? req.user.role : String(body.actorRole || ROLES.FIELD_MONITOR),
+      actorId: req.user._id.toString(),
+      actorRole: req.user.role,
       action: String(body.action || 'safeguard_event').slice(0, 64),
       targetCollection: String(body.targetCollection || 'workspace').slice(0, 64),
       targetId: String(body.targetId || 'general').slice(0, 128),
@@ -171,6 +181,16 @@ syncRoutes.post('/batch', optionalAuth, async (req, res, next) => {
       try {
         const { id, collection, docId, operation, payload = {} } = item;
 
+        if (!canSyncOutboxItem(req.user, collection, operation)) {
+          results.push({
+            id,
+            docId,
+            status: 'forbidden',
+            error: `Authentication or authorized staff role required to sync ${collection}:${operation}.`,
+          });
+          continue;
+        }
+
         if (collection === 'field_reports') {
           if (operation === 'create') {
             const meta = resolveCountyMeta(payload.county || 'Nairobi');
@@ -192,8 +212,12 @@ syncRoutes.post('/batch', optionalAuth, async (req, res, next) => {
                   priority: payload.priority || 'elevated',
                   channel: payload.channel || 'offline_pwa',
                   status: payload.status || 'new',
-                  authorId: payload.authorId || actorId,
-                  visibility: payload.visibility === 'restricted' ? 'restricted' : 'public',
+                  authorId: req.user ? req.user._id.toString() : actorId,
+                  visibility: resolveSafeReportVisibility(
+                    req.user,
+                    payload.visibility,
+                    payload.category
+                  ),
                 },
               },
               { upsert: true }
@@ -255,14 +279,14 @@ syncRoutes.post('/batch', optionalAuth, async (req, res, next) => {
                 taskforceLabel: String(payload.taskforceLabel || 'County Peace Taskforce'),
                 messageBody: stripMonitorPii(payload.messageBody || '').sanitizedText.slice(0, 480),
                 piiStripped: true,
-                senderRole: payload.senderRole || ROLES.FIELD_MONITOR,
+                senderRole: req.user.role,
                 senderAlias: payload.senderAlias || 'MON-SYNC',
                 channel: 'africastalking_sandbox',
                 segmentCount: 1,
                 estimatedCostKes: Number(payload.recipientCount || 1) * 0.8,
                 recipientCount: Number(payload.recipientCount) || 1,
                 receipts: [],
-                authorId: payload.authorId || actorId,
+                authorId: actorId,
               },
             },
             { upsert: true }

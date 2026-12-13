@@ -9,6 +9,7 @@ import CollaborationTask from '../models/CollaborationTask.js';
 import FieldReport from '../models/FieldReport.js';
 import AuditLog from '../models/AuditLog.js';
 import { authenticate, authorize, optionalAuth, ROLES } from '../middleware/auth.js';
+import { canPersistCollisionTasks, OPERATIONS_ROLES } from '../config/rbacPolicy.js';
 import { resolveCountyMeta, stripMonitorPii } from '../services/piiScrubber.js';
 import {
   analyzeReportCollision,
@@ -87,7 +88,7 @@ eventRoutes.get('/', async (_req, res, next) => {
   }
 });
 
-eventRoutes.post('/', optionalAuth, async (req, res, next) => {
+eventRoutes.post('/', authenticate, authorize(...OPERATIONS_ROLES), async (req, res, next) => {
   try {
     const body = req.body || {};
     const meta = resolveCountyMeta(body.county || 'Nairobi');
@@ -283,14 +284,15 @@ collisionRoutes.post('/analyze', optionalAuth, async (req, res, next) => {
       return res.status(400).json({ error: 'Valid field report object with county is required.' });
     }
 
+    const persistTasks = canPersistCollisionTasks(req.user);
     const result = await analyzeReportCollision(report, {
       maxDistanceKm: req.body?.maxDistanceKm,
       actorId: req.user ? req.user._id.toString() : 'collision_engine',
-      persistTasks: true,
+      persistTasks,
     });
 
     const io = req.app.get('io');
-    if (io && result.collaborationTasks.length > 0) {
+    if (io && persistTasks && result.collaborationTasks.length > 0) {
       io.emit('tasks:generated', result.collaborationTasks);
     }
 
@@ -300,7 +302,11 @@ collisionRoutes.post('/analyze', optionalAuth, async (req, res, next) => {
   }
 });
 
-collisionRoutes.post('/activate', optionalAuth, async (req, res, next) => {
+collisionRoutes.post(
+  '/activate',
+  authenticate,
+  authorize(...OPERATIONS_ROLES),
+  async (req, res, next) => {
   try {
     const body = req.body || {};
     const actorId = req.user ? req.user._id.toString() : 'peacenet_partner';
@@ -385,7 +391,7 @@ taskRoutes.get('/', async (_req, res, next) => {
   }
 });
 
-taskRoutes.patch('/:id', optionalAuth, async (req, res, next) => {
+taskRoutes.patch('/:id', authenticate, authorize(...OPERATIONS_ROLES), async (req, res, next) => {
   try {
     const task =
       (await CollaborationTask.findOne({ externalId: req.params.id })) ||

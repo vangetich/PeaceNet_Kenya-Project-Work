@@ -3,7 +3,12 @@ import { Router } from 'express';
 import NerveCentreAlert from '../models/NerveCentreAlert.js';
 import SmsDispatch from '../models/SmsDispatch.js';
 import AuditLog from '../models/AuditLog.js';
-import { optionalAuth, ROLES } from '../middleware/auth.js';
+import { authenticate, authorize, optionalAuth, ROLES } from '../middleware/auth.js';
+import {
+  OPERATIONS_ROLES,
+  SMS_DISPATCH_ROLES,
+  STAFF_ROLES,
+} from '../config/rbacPolicy.js';
 import { emitScopedEvent } from '../services/socketSessionRegistry.js';
 import {
   buildSandboxSmsReceipts,
@@ -60,7 +65,11 @@ nerveCentreRoutes.get('/alerts', optionalAuth, async (req, res, next) => {
   }
 });
 
-nerveCentreRoutes.patch('/alerts/:id/verify', optionalAuth, async (req, res, next) => {
+nerveCentreRoutes.patch(
+  '/alerts/:id/verify',
+  authenticate,
+  authorize(...OPERATIONS_ROLES),
+  async (req, res, next) => {
   try {
     const alert =
       (await NerveCentreAlert.findOne({ externalId: req.params.id })) ||
@@ -197,11 +206,7 @@ smsWebhookRoutes.post('/', optionalAuth, async (req, res, next) => {
 // =========================================================================
 export const smsDispatchRoutes = Router();
 
-const ALLOWED_DISPATCH_ROLES = new Set([
-  ROLES.FIELD_MONITOR,
-  ROLES.CSO_PARTNER,
-  ROLES.ADMIN,
-]);
+const ALLOWED_DISPATCH_ROLES = new Set(SMS_DISPATCH_ROLES);
 
 function mapAtStatus(rawStatus, code) {
   const s = String(rawStatus || '').toLowerCase();
@@ -212,37 +217,42 @@ function mapAtStatus(rawStatus, code) {
   return 'Sent';
 }
 
-smsDispatchRoutes.get('/dispatch', optionalAuth, async (req, res, next) => {
-  try {
-    const configured = Boolean(
-      process.env.AFRICASTALKING_API_KEY && process.env.AFRICASTALKING_USERNAME
-    );
-    const envMode =
-      process.env.AFRICASTALKING_ENVIRONMENT === 'production' ? 'production' : 'sandbox';
+smsDispatchRoutes.get(
+  '/dispatch',
+  authenticate,
+  authorize(...STAFF_ROLES),
+  async (req, res, next) => {
+    try {
+      const configured = Boolean(
+        process.env.AFRICASTALKING_API_KEY && process.env.AFRICASTALKING_USERNAME
+      );
+      const envMode =
+        process.env.AFRICASTALKING_ENVIRONMENT === 'production' ? 'production' : 'sandbox';
 
-    const history = await SmsDispatch.find({}).sort({ dispatchedAt: -1 }).limit(50);
+      const history = await SmsDispatch.find({}).sort({ dispatchedAt: -1 }).limit(50);
 
-    res.json({
-      gateway: "Africa's Talking Messaging v1 (MongoDB Persisted)",
-      configured,
-      environment: envMode,
-      senderIdConfigured: Boolean(process.env.AFRICASTALKING_SENDER_ID),
-      dispatches: history.map((d) => d.toClientJSON()),
-    });
-  } catch (err) {
-    next(err);
+      res.json({
+        gateway: "Africa's Talking Messaging v1 (MongoDB Persisted)",
+        configured,
+        environment: envMode,
+        senderIdConfigured: Boolean(process.env.AFRICASTALKING_SENDER_ID),
+        dispatches: history.map((d) => d.toClientJSON()),
+      });
+    } catch (err) {
+      next(err);
+    }
   }
-});
+);
 
-smsDispatchRoutes.post('/dispatch', optionalAuth, async (req, res, next) => {
+smsDispatchRoutes.post('/dispatch', authenticate, async (req, res, next) => {
   try {
     const raw = req.body || {};
-    // Prefer server-verified JWT role when signed in; otherwise check explicit role for sandbox demo
-    const effectiveRole = req.user ? req.user.role : String(raw.role || ROLES.PUBLIC_VISITOR);
+    // Always enforce the server-verified JWT user role — never trust client-supplied req.body.role
+    const effectiveRole = req.user.role;
 
     if (!ALLOWED_DISPATCH_ROLES.has(effectiveRole)) {
       await AuditLog.create({
-        actorId: req.user ? req.user._id.toString() : 'anonymous',
+        actorId: req.user._id.toString(),
         actorRole: effectiveRole,
         action: 'rbac_access_denied',
         targetCollection: 'sms_dispatches',
