@@ -1,0 +1,616 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Minimal top-level primitives (entity validators scoped per match block)
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'vangetich@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStrList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 80));
+    }
+
+    // Admins registry
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, write: if false;
+    }
+
+    // Users (Public Non-PII Profile + Isolated Private PII Subcollection)
+    match /users/{userId} {
+      function isValidUserPublic(data) {
+        return data.keys().hasAll(['uid', 'displayName', 'role', 'county', 'languagePref', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['uid', 'displayName', 'role', 'county', 'organizationId', 'languagePref', 'visibility', 'createdAt', 'updatedAt'])
+          && isValidId(data.uid)
+          && data.uid == request.auth.uid
+          && isStr(data.displayName, 2, 100)
+          && data.role in ['field_monitor', 'cso_partner', 'policy_researcher', 'public_visitor']
+          && isStr(data.county, 2, 64)
+          && (!('organizationId' in data) || (data.organizationId is string && data.organizationId.size() <= 128 && data.organizationId.matches('^[a-zA-Z0-9_\\-]*$')))
+          && data.languagePref in ['en', 'sw']
+          && data.visibility in ['public', 'network']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(userId) && (existing().visibility == 'public' || isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (existing().visibility == 'public' || existing().uid == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && userId == request.auth.uid
+        && isValidUserPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'county', 'organizationId', 'languagePref', 'visibility', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /private/{docId} {
+        function isValidUserPrivate(data) {
+          return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+            && data.keys().hasOnly(['uid', 'email', 'phone', 'updatedAt'])
+            && isValidId(data.uid)
+            && data.uid == request.auth.uid
+            && isStr(data.email, 3, 160)
+            && (!('phone' in data) || (data.phone is string && data.phone.size() <= 32))
+            && data.updatedAt is timestamp;
+        }
+
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if false;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidUserPrivate(incoming())
+          && incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && docId == 'info'
+          && isValidUserPrivate(incoming())
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && (
+            isAdmin() ||
+            (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'phone', 'updatedAt']))
+          );
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Member Organizations (NGOs, CBOs, Inter-Faith Councils)
+    match /organizations/{orgId} {
+      function isValidOrganization(data) {
+        return data.keys().hasAll(['name', 'orgType', 'county', 'region', 'lat', 'lng', 'focusAreas', 'verified', 'memberCount', 'ownerId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['name', 'orgType', 'county', 'region', 'lat', 'lng', 'focusAreas', 'verified', 'memberCount', 'ownerId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.name, 2, 140)
+          && data.orgType in ['ngo', 'cbo', 'interfaith', 'youth_network', 'women_peace_council']
+          && isStr(data.county, 2, 64)
+          && isStr(data.region, 2, 64)
+          && data.lat is number && data.lat >= -5.5 && data.lat <= 5.5
+          && data.lng is number && data.lng >= 33.5 && data.lng <= 42.5
+          && isStrList(data.focusAreas, 8)
+          && data.verified is bool
+          && data.memberCount is number && data.memberCount >= 1 && data.memberCount <= 500000
+          && isValidId(data.ownerId)
+          && (data.ownerId == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(orgId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(orgId)
+        && isValidOrganization(incoming())
+        && (incoming().verified == false || isAdmin())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(orgId)
+        && isValidOrganization(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().ownerId == request.auth.uid
+            && incoming().verified == existing().verified
+            && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'focusAreas', 'memberCount', 'updatedAt']))
+        );
+      allow delete: if isValidId(orgId) && isAdmin();
+    }
+
+    // Field Reports (Early-Warning Signals)
+    match /field_reports/{reportId} {
+      function isValidFieldReport(data) {
+        return data.keys().hasAll(['title', 'summary', 'county', 'subCounty', 'lat', 'lng', 'category', 'priority', 'channel', 'status', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['title', 'summary', 'county', 'subCounty', 'lat', 'lng', 'category', 'priority', 'channel', 'status', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.title, 4, 160)
+          && isStr(data.summary, 10, 1200)
+          && isStr(data.county, 2, 64)
+          && isStr(data.subCounty, 2, 64)
+          && data.lat is number && data.lat >= -5.5 && data.lat <= 5.5
+          && data.lng is number && data.lng >= 33.5 && data.lng <= 42.5
+          && data.category in ['resource_grazing', 'intercommunal_dialogue', 'civic_election', 'climate_water', 'youth_inclusion', 'cross_border']
+          && data.priority in ['observe', 'elevated', 'urgent']
+          && data.channel in ['sms_ussd', 'offline_pwa', 'voice_desk', 'partner_portal']
+          && data.status in ['new', 'triaged', 'linked_taskforce', 'resolved']
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility in ['public', 'restricted']
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(reportId) && (existing().visibility == 'public' || (isSignedIn() && existing().authorId == request.auth.uid) || isAdmin());
+      allow list: if existing().visibility == 'public' || (isSignedIn() && existing().authorId == request.auth.uid) || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidFieldReport(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(reportId)
+        && isValidFieldReport(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'resolved' && existing().authorId == request.auth.uid && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'summary', 'priority', 'updatedAt']) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              && incoming().status in ['triaged', 'linked_taskforce', 'resolved'])
+          ))
+        );
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // Peace Map Events
+    match /peace_map_events/{eventId} {
+      function isValidPeaceMapEvent(data) {
+        return data.keys().hasAll(['title', 'eventType', 'county', 'lat', 'lng', 'status', 'participantsCount', 'emergentOutcome', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['title', 'eventType', 'county', 'lat', 'lng', 'status', 'linkedReportId', 'participantsCount', 'emergentOutcome', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.title, 4, 160)
+          && data.eventType in ['early_warning', 'dialogue_session', 'peace_accord', 'resource_sharing']
+          && isStr(data.county, 2, 64)
+          && data.lat is number && data.lat >= -5.5 && data.lat <= 5.5
+          && data.lng is number && data.lng >= 33.5 && data.lng <= 42.5
+          && data.status in ['active', 'monitoring', 'verified_accord', 'archived']
+          && (!('linkedReportId' in data) || (data.linkedReportId is string && data.linkedReportId.size() <= 128 && data.linkedReportId.matches('^[a-zA-Z0-9_\\-]*$')))
+          && data.participantsCount is number && data.participantsCount >= 0 && data.participantsCount <= 250000
+          && isStr(data.emergentOutcome, 4, 500)
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(eventId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidPeaceMapEvent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(eventId)
+        && isValidPeaceMapEvent(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'archived' && existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'participantsCount', 'emergentOutcome', 'updatedAt']))
+        );
+      allow delete: if isValidId(eventId) && isAdmin();
+    }
+
+    // Coalition Projects
+    match /coalition_projects/{projectId} {
+      function isValidCoalitionProject(data) {
+        return data.keys().hasAll(['title', 'description', 'county', 'leadOrgId', 'partnerOrgIds', 'status', 'beneficiaries', 'sdgTags', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['title', 'description', 'county', 'leadOrgId', 'partnerOrgIds', 'status', 'beneficiaries', 'sdgTags', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.title, 4, 160)
+          && isStr(data.description, 10, 1000)
+          && isStr(data.county, 2, 64)
+          && isValidId(data.leadOrgId)
+          && isStrList(data.partnerOrgIds, 10)
+          && data.status in ['proposed', 'active', 'scaling', 'completed']
+          && data.beneficiaries is number && data.beneficiaries >= 0 && data.beneficiaries <= 5000000
+          && isStrList(data.sdgTags, 6)
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(projectId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidCoalitionProject(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(projectId)
+        && isValidCoalitionProject(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'completed' && existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'partnerOrgIds', 'status', 'beneficiaries', 'updatedAt']))
+        );
+      allow delete: if isValidId(projectId) && isAdmin();
+    }
+
+    // Inclusive Forums
+    match /inclusive_forums/{forumId} {
+      function isValidInclusiveForum(data) {
+        return data.keys().hasAll(['title', 'prompt', 'county', 'language', 'participantGroups', 'consensusSummary', 'status', 'replyCount', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['title', 'prompt', 'county', 'language', 'participantGroups', 'consensusSummary', 'status', 'replyCount', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.title, 4, 160)
+          && isStr(data.prompt, 10, 1000)
+          && isStr(data.county, 2, 64)
+          && data.language in ['en', 'sw', 'bilingual']
+          && isStrList(data.participantGroups, 8)
+          && data.consensusSummary is string && data.consensusSummary.size() <= 600
+          && data.status in ['open', 'synthesizing', 'accord_adopted']
+          && data.replyCount is number && data.replyCount >= 0 && data.replyCount <= 100000
+          && isValidId(data.authorId)
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(forumId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(forumId)
+        && isValidInclusiveForum(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(forumId)
+        && isValidInclusiveForum(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'accord_adopted' && (
+            (existing().authorId == request.auth.uid
+              && incoming().diff(existing()).affectedKeys().hasOnly(['consensusSummary', 'status', 'replyCount', 'updatedAt'])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly(['replyCount', 'updatedAt'])
+              && incoming().replyCount == existing().replyCount + 1)
+          ))
+        );
+      allow delete: if isValidId(forumId) && isAdmin();
+    }
+
+    // Sustainability & Peace Dividend Impact Metrics
+    match /sustainability_metrics/{metricId} {
+      function isValidSustainabilityMetric(data) {
+        return data.keys().hasAll(['county', 'period', 'indicator', 'category', 'value', 'baseline', 'target', 'unit', 'authorId', 'visibility', 'createdAt'])
+          && data.keys().hasOnly(['county', 'period', 'indicator', 'category', 'value', 'baseline', 'target', 'unit', 'authorId', 'visibility', 'createdAt'])
+          && isStr(data.county, 2, 64)
+          && isStr(data.period, 4, 32)
+          && isStr(data.indicator, 4, 160)
+          && data.category in ['cohesion', 'livelihood', 'climate_peace', 'inclusion']
+          && data.value is number
+          && data.baseline is number
+          && data.target is number
+          && isStr(data.unit, 1, 40)
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if isValidId(metricId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(metricId)
+        && isValidSustainabilityMetric(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if isValidId(metricId) && isAdmin();
+    }
+
+    // Peace Service Operations Links
+    match /collision_links/{linkId} {
+      function isValidCollisionLink(data) {
+        return data.keys().hasAll(['sourceType', 'sourceId', 'targetType', 'targetId', 'emergentTitle', 'emergentType', 'county', 'synergyScore', 'rationale', 'status', 'createdBy', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['sourceType', 'sourceId', 'targetType', 'targetId', 'emergentTitle', 'emergentType', 'county', 'synergyScore', 'rationale', 'status', 'createdBy', 'visibility', 'createdAt', 'updatedAt'])
+          && data.sourceType in ['field_report', 'peace_map_event', 'coalition_project', 'inclusive_forum']
+          && isValidId(data.sourceId)
+          && data.targetType in ['organization', 'coalition_project', 'inclusive_forum', 'sustainability_metric']
+          && isValidId(data.targetId)
+          && isStr(data.emergentTitle, 4, 180)
+          && data.emergentType in ['rapid_dialogue_taskforce', 'community_peace_accord', 'peace_dividend_brief', 'shared_resource_corridor']
+          && isStr(data.county, 2, 64)
+          && data.synergyScore is number && data.synergyScore >= 0 && data.synergyScore <= 100
+          && isStr(data.rationale, 8, 600)
+          && data.status in ['proposed', 'activated', 'completed', 'archived']
+          && isValidId(data.createdBy)
+          && (data.createdBy == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(linkId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(linkId)
+        && isValidCollisionLink(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(linkId)
+        && isValidCollisionLink(incoming())
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'archived' && existing().createdBy == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rationale', 'updatedAt']))
+        );
+      allow delete: if isValidId(linkId) && isAdmin();
+    }
+
+    // Emergent Cross-Module Collaboration Tasks (Peace Service Operations)
+    match /collaboration_tasks/{taskId} {
+      function isValidCollaborationTask(data) {
+        return data.keys().hasAll(['sourceReportId', 'county', 'region', 'title', 'description', 'moduleBridge', 'assignedOrgId', 'priority', 'dueWindowHours', 'synergyScore', 'status', 'generatedBy', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['sourceReportId', 'county', 'region', 'title', 'description', 'moduleBridge', 'assignedOrgId', 'linkedProjectId', 'priority', 'dueWindowHours', 'synergyScore', 'status', 'generatedBy', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isValidId(data.sourceReportId)
+          && isStr(data.county, 2, 64)
+          && isStr(data.region, 2, 64)
+          && isStr(data.title, 4, 180)
+          && isStr(data.description, 8, 800)
+          && data.moduleBridge in ['cso_rapid_dispatch', 'coalition_project_bridge', 'inclusive_forum_dialogue', 'peace_map_verification']
+          && isValidId(data.assignedOrgId)
+          && (!('linkedProjectId' in data) || (data.linkedProjectId is string && data.linkedProjectId.size() <= 128 && data.linkedProjectId.matches('^[a-zA-Z0-9_\\-]*$')))
+          && data.priority in ['observe', 'elevated', 'urgent']
+          && data.dueWindowHours is number && data.dueWindowHours >= 1 && data.dueWindowHours <= 720
+          && data.synergyScore is number && data.synergyScore >= 0 && data.synergyScore <= 100
+          && data.status in ['proposed', 'assigned', 'in_progress', 'completed']
+          && data.generatedBy in ['backend_api', 'offline_engine']
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility == 'public'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(taskId) && existing().visibility == 'public';
+      allow list: if existing().visibility == 'public';
+      allow create: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidCollaborationTask(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(taskId)
+        && isValidCollaborationTask(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().status != 'completed' && existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'description', 'updatedAt']))
+        );
+      allow delete: if isValidId(taskId) && isAdmin();
+    }
+
+    // Nerve Centre Alerts (SMS/USSD/Offline Intake with Row-Level GBV Protection & Mandatory PII Strip)
+    match /nerve_centre_alerts/{alertId} {
+      function isValidNerveCentreAlert(data) {
+        return data.keys().hasAll(['channel', 'senderAlias', 'county', 'constituency', 'category', 'urgency', 'sanitizedText', 'piiStripped', 'verificationStatus', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['channel', 'senderAlias', 'county', 'constituency', 'category', 'urgency', 'sanitizedText', 'piiStripped', 'verificationStatus', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.channel in ['africastalking_sms', 'ussd_gateway', 'offline_pwa', 'sms_simulator']
+          && isStr(data.senderAlias, 3, 32)
+          && isStr(data.county, 2, 64)
+          && isStr(data.constituency, 2, 64)
+          && data.category in ['tension', 'rumour', 'displacement', 'peace_milestone', 'gbv_security']
+          && data.urgency in ['observe', 'elevated', 'urgent']
+          && isStr(data.sanitizedText, 8, 1000)
+          && data.piiStripped is bool
+          && data.verificationStatus in ['pending_verification', 'cross_checked', 'verified', 'resolved_deescalation']
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility in ['public', 'restricted']
+          && (data.category != 'gbv_security' || data.visibility == 'restricted')
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(alertId) && (
+        (existing().visibility == 'public' && existing().category != 'gbv_security') ||
+        (isSignedIn() && existing().authorId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (existing().visibility == 'public' && existing().category != 'gbv_security')
+        || (isSignedIn() && existing().authorId == request.auth.uid)
+        || isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidNerveCentreAlert(incoming())
+        && incoming().piiStripped == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(alertId)
+        && isValidNerveCentreAlert(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (existing().verificationStatus != 'resolved_deescalation'
+            && existing().authorId == request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['verificationStatus', 'sanitizedText', 'updatedAt']))
+        );
+      allow delete: if isValidId(alertId) && isAdmin();
+    }
+
+    // Trauma-Informed GBV & Gender-Responsive Security Vault (Owner-Only Encrypted Storage, No List)
+    match /gbv_vault_records/{recordId} {
+      function isValidGbvVaultRecord(data) {
+        return data.keys().hasAll(['caseAlias', 'county', 'supportNeed', 'encryptedCiphertext', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['caseAlias', 'county', 'supportNeed', 'encryptedCiphertext', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.caseAlias, 3, 64)
+          && isStr(data.county, 2, 64)
+          && isStr(data.supportNeed, 3, 200)
+          && isStr(data.encryptedCiphertext, 16, 4000)
+          && isValidId(data.authorId)
+          && data.authorId == request.auth.uid
+          && data.visibility == 'restricted'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(recordId) && (isOwner(existing().authorId) || isAdmin());
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidGbvVaultRecord(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(recordId)
+        && isValidGbvVaultRecord(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isOwner(existing().authorId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['supportNeed', 'encryptedCiphertext', 'updatedAt']))
+        );
+      allow delete: if isValidId(recordId) && (isOwner(existing().authorId) || isAdmin());
+    }
+
+    // Outbound Emergency SMS Dispatches (Africa's Talking Gateway Receipts)
+    match /sms_dispatches/{dispatchId} {
+      function isValidSmsDispatch(data) {
+        return data.keys().hasAll(['county', 'constituency', 'urgency', 'taskforceLabel', 'messageBody', 'piiStripped', 'senderAlias', 'channel', 'recipientCount', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && data.keys().hasOnly(['county', 'constituency', 'urgency', 'taskforceLabel', 'messageBody', 'piiStripped', 'senderAlias', 'channel', 'recipientCount', 'authorId', 'visibility', 'createdAt', 'updatedAt'])
+          && isStr(data.county, 2, 64)
+          && isStr(data.constituency, 2, 64)
+          && data.urgency in ['observe', 'elevated', 'urgent']
+          && isStr(data.taskforceLabel, 3, 160)
+          && isStr(data.messageBody, 12, 480)
+          && data.piiStripped == true
+          && isStr(data.senderAlias, 3, 32)
+          && data.channel in ['africastalking_live', 'africastalking_sandbox', 'offline_pwa_outbox']
+          && data.recipientCount is number && data.recipientCount >= 1 && data.recipientCount <= 50
+          && isValidId(data.authorId)
+          && (data.authorId == request.auth.uid || isAdmin())
+          && data.visibility == 'restricted'
+          && data.createdAt is timestamp
+          && data.updatedAt is timestamp;
+      }
+
+      allow get: if isValidId(dispatchId) && (isOwner(existing().authorId) || isAdmin());
+      allow list: if isSignedIn() && (existing().authorId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(dispatchId)
+        && isValidSmsDispatch(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(dispatchId)
+        && isValidSmsDispatch(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow delete: if isValidId(dispatchId) && isAdmin();
+    }
+
+    // Security Audit Logs (Strictly Append-Only, Immutable)
+    match /audit_logs/{logId} {
+      function isValidAuditLog(data) {
+        return data.keys().hasAll(['actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'severity', 'summary', 'createdAt'])
+          && data.keys().hasOnly(['actorId', 'actorRole', 'action', 'targetCollection', 'targetId', 'severity', 'summary', 'createdAt'])
+          && isValidId(data.actorId)
+          && data.actorId == request.auth.uid
+          && data.actorRole in ['field_monitor', 'cso_partner', 'policy_researcher', 'public_visitor']
+          && isStr(data.action, 3, 64)
+          && isStr(data.targetCollection, 2, 64)
+          && isValidId(data.targetId)
+          && data.severity in ['info', 'safeguard', 'warning']
+          && isStr(data.summary, 4, 320)
+          && data.createdAt is timestamp;
+      }
+
+      allow get: if isValidId(logId) && (isOwner(existing().actorId) || isAdmin());
+      allow list: if isSignedIn() && (existing().actorId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser()
+        && isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

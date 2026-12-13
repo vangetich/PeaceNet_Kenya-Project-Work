@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+:root {
+  --font-fraunces: 'Fraunces', Georgia, serif;
+  --font-jakarta: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-ibm-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  --canvas: #F7F5F0;
+  --surface: #FDFCF9;
+  --surface-muted: #EFECE4;
+  --border: #DDD6C8;
+  --ink: #1A241E;
+  --ink-muted: #4A5850;
+  --accent: #1B4D3E;
+  --accent-hover: #143B2F;
+  --accent-ink: #FDFCF9;
+  --ochre: #A14A10;
+  --ochre-soft: #F9EFE5;
+  --sage-soft: #E7F0EC;
+  --slate-accent: #334E58;
+  --focus-ring: #1B4D3E;
+}
+
+html.high-contrast {
+  --canvas: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-muted: #EFEFEF;
+  --border: #111111;
+  --ink: #000000;
+  --ink-muted: #141414;
+  --accent: #082E22;
+  --accent-hover: #000000;
+  --accent-ink: #FFFFFF;
+  --ochre: #6B2300;
+  --ochre-soft: #FFEBD2;
+  --sage-soft: #D6EFE4;
+  --slate-accent: #0A2029;
+  --focus-ring: #000000;
+}
+
+html.high-contrast :focus-visible {
+  outline: 3px solid #000000;
+  outline-offset: 2px;
+}
+
+html.high-contrast a,
+html.high-contrast button {
+  text-decoration-thickness: 2px;
+}
+
+@theme inline {
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+  --font-mono: var(--font-ibm-mono), ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-jakarta), system-ui, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-fraunces), Georgia, serif;
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@keyframes collisionArcFlow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes collisionNodePulse {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  50% {
+    transform: scale(1.22);
+    opacity: 0.2;
+  }
+}
+
+.collision-arc-flow {
+  stroke-dasharray: 6 6;
+  animation: collisionArcFlow 1.9s linear infinite;
+}
+
+.collision-node-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: collisionNodePulse 2.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "PeaceNet Kenya",
+  "description": "Peace and Development Network Trust — Peace Service Operations platform connecting Kenyan CSOs, CBOs, inter-faith peace actors, field monitors, and policy researchers with regional heatmaps, Gemini policy analysis, and offline-first IndexedDB PWA sync.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

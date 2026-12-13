@@ -1,0 +1,70 @@
+# PeaceNet Kenya — Render.com Blueprint (Hybrid MERN Full-Stack)
+# Deploys two linked web services connected to MongoDB Atlas:
+#   1. peacenet-kenya-api  (Express + Mongoose + Socket.io)
+#   2. peacenet-kenya-web  (Next.js 15 App Router PWA)
+
+services:
+  - type: web
+    name: peacenet-kenya-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: AUTO_SEED_IF_EMPTY
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CLIENT_URL
+        fromService:
+          type: web
+          name: peacenet-kenya-web
+          property: host
+      - key: AFRICASTALKING_API_KEY
+        sync: false
+      - key: AFRICASTALKING_USERNAME
+        value: sandbox
+      - key: AFRICASTALKING_SENDER_ID
+        value: PEACENET
+      - key: AFRICASTALKING_ENVIRONMENT
+        value: sandbox
+      - key: AFRICASTALKING_WEBHOOK_SECRET
+        sync: false
+
+  - type: web
+    name: peacenet-kenya-web
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: NODE_ENV
+        value: production
+      - key: BACKEND_URL
+        fromService:
+          type: web
+          name: peacenet-kenya-api
+          property: host
+      - key: NEXT_PUBLIC_SOCKET_URL
+        fromService:
+          type: web
+          name: peacenet-kenya-api
+          property: host
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_TRANSCRIBE_MODEL
+        value: gemini-2.5-flash

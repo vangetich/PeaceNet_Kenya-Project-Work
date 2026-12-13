@@ -1,0 +1,887 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public, non-PII profile of a PeaceNet Kenya participant with role and county assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["field_monitor", "cso_partner", "policy_researcher", "public_visitor"]
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "organizationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "languagePref": {
+          "type": "string",
+          "enum": ["en", "sw"]
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "network"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "county", "languagePref", "visibility", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII record for a PeaceNet Kenya user (email and phone contact).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "Organization": {
+      "title": "Organization",
+      "description": "Registered NGO, CBO, or Inter-Faith Council within the PeaceNet Kenya network.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "orgType": {
+          "type": "string",
+          "enum": ["ngo", "cbo", "interfaith", "youth_network", "women_peace_council"]
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "focusAreas": {
+          "type": "array",
+          "description": "Up to 8 thematic peacebuilding focus areas."
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "memberCount": {
+          "type": "number"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "orgType", "county", "region", "lat", "lng", "focusAreas", "verified", "memberCount", "ownerId", "visibility", "createdAt", "updatedAt"]
+    },
+    "FieldReport": {
+      "title": "FieldReport",
+      "description": "Early-warning or community peace signal logged via SMS, USSD, or offline PWA.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "subCounty": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["resource_grazing", "intercommunal_dialogue", "civic_election", "climate_water", "youth_inclusion", "cross_border"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["observe", "elevated", "urgent"]
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["sms_ussd", "offline_pwa", "voice_desk", "partner_portal"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "triaged", "linked_taskforce", "resolved"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "restricted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "summary", "county", "subCounty", "lat", "lng", "category", "priority", "channel", "status", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "PeaceMapEvent": {
+      "title": "PeaceMapEvent",
+      "description": "Geolocated Conflict/Peace Map event including early warnings, dialogues, and accords.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["early_warning", "dialogue_session", "peace_accord", "resource_sharing"]
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "monitoring", "verified_accord", "archived"]
+        },
+        "linkedReportId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "participantsCount": {
+          "type": "number"
+        },
+        "emergentOutcome": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 500
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "eventType", "county", "lat", "lng", "status", "participantsCount", "emergentOutcome", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "CoalitionProject": {
+      "title": "CoalitionProject",
+      "description": "Joint CSO, CBO, and Inter-Faith peacebuilding initiative.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "leadOrgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "partnerOrgIds": {
+          "type": "array",
+          "description": "Up to 10 partner organization IDs."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "active", "scaling", "completed"]
+        },
+        "beneficiaries": {
+          "type": "number"
+        },
+        "sdgTags": {
+          "type": "array",
+          "description": "Up to 6 SDG alignment tags."
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "description", "county", "leadOrgId", "partnerOrgIds", "status", "beneficiaries", "sdgTags", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "InclusiveForum": {
+      "title": "InclusiveForum",
+      "description": "Community deliberative forum uniting youth, women, elders, and faith leaders.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "language": {
+          "type": "string",
+          "enum": ["en", "sw", "bilingual"]
+        },
+        "participantGroups": {
+          "type": "array",
+          "description": "Up to 8 represented community groups."
+        },
+        "consensusSummary": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "synthesizing", "accord_adopted"]
+        },
+        "replyCount": {
+          "type": "number"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "prompt", "county", "language", "participantGroups", "consensusSummary", "status", "replyCount", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "SustainabilityMetric": {
+      "title": "SustainabilityMetric",
+      "description": "Measured peace dividend and sustainability impact indicator linked to peace actions.",
+      "type": "object",
+      "properties": {
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "period": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "indicator": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["cohesion", "livelihood", "climate_peace", "inclusion"]
+        },
+        "value": {
+          "type": "number"
+        },
+        "baseline": {
+          "type": "number"
+        },
+        "target": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["county", "period", "indicator", "category", "value", "baseline", "target", "unit", "authorId", "visibility", "createdAt"]
+    },
+    "CollisionLink": {
+      "title": "CollisionLink",
+      "description": "Peace Service Operations Engine record connecting two modules to generate a third emergent peace action.",
+      "type": "object",
+      "properties": {
+        "sourceType": {
+          "type": "string",
+          "enum": ["field_report", "peace_map_event", "coalition_project", "inclusive_forum"]
+        },
+        "sourceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["organization", "coalition_project", "inclusive_forum", "sustainability_metric"]
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "emergentTitle": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "emergentType": {
+          "type": "string",
+          "enum": ["rapid_dialogue_taskforce", "community_peace_accord", "peace_dividend_brief", "shared_resource_corridor"]
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "synergyScore": {
+          "type": "number"
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "activated", "completed", "archived"]
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sourceType", "sourceId", "targetType", "targetId", "emergentTitle", "emergentType", "county", "synergyScore", "rationale", "status", "createdBy", "visibility", "createdAt", "updatedAt"]
+    },
+    "CollaborationTask": {
+      "title": "CollaborationTask",
+      "description": "Emergent cross-module collaboration task generated by the Peace Service Operations Engine linking Field Reports, CSOs, and Coalition Projects.",
+      "type": "object",
+      "properties": {
+        "sourceReportId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "region": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180
+        },
+        "description": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 800
+        },
+        "moduleBridge": {
+          "type": "string",
+          "enum": ["cso_rapid_dispatch", "coalition_project_bridge", "inclusive_forum_dialogue", "peace_map_verification"]
+        },
+        "assignedOrgId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "linkedProjectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]*$"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["observe", "elevated", "urgent"]
+        },
+        "dueWindowHours": {
+          "type": "number"
+        },
+        "synergyScore": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["proposed", "assigned", "in_progress", "completed"]
+        },
+        "generatedBy": {
+          "type": "string",
+          "enum": ["backend_api", "offline_engine"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["sourceReportId", "county", "region", "title", "description", "moduleBridge", "assignedOrgId", "priority", "dueWindowHours", "synergyScore", "status", "generatedBy", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "NerveCentreAlert": {
+      "title": "NerveCentreAlert",
+      "description": "SMS/USSD/offline Nerve Centre early-warning signal with mandatory PII stripping and verification status.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "enum": ["africastalking_sms", "ussd_gateway", "offline_pwa", "sms_simulator"]
+        },
+        "senderAlias": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "constituency": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "category": {
+          "type": "string",
+          "enum": ["tension", "rumour", "displacement", "peace_milestone", "gbv_security"]
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["observe", "elevated", "urgent"]
+        },
+        "sanitizedText": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 1000
+        },
+        "piiStripped": {
+          "type": "boolean"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending_verification", "cross_checked", "verified", "resolved_deescalation"]
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["public", "restricted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["channel", "senderAlias", "county", "constituency", "category", "urgency", "sanitizedText", "piiStripped", "verificationStatus", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "GbvVaultRecord": {
+      "title": "GbvVaultRecord",
+      "description": "Strict owner-only encrypted GBV and gender-responsive security intake record.",
+      "type": "object",
+      "properties": {
+        "caseAlias": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "supportNeed": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "encryptedCiphertext": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 4000
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["restricted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["caseAlias", "county", "supportNeed", "encryptedCiphertext", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "SmsDispatch": {
+      "title": "SmsDispatch",
+      "description": "Outbound Africa's Talking emergency SMS dispatch batch with masked delivery confirmation status.",
+      "type": "object",
+      "properties": {
+        "county": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "constituency": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "urgency": {
+          "type": "string",
+          "enum": ["observe", "elevated", "urgent"]
+        },
+        "taskforceLabel": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "messageBody": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 480
+        },
+        "piiStripped": {
+          "type": "boolean"
+        },
+        "senderAlias": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32
+        },
+        "channel": {
+          "type": "string",
+          "enum": ["africastalking_live", "africastalking_sandbox", "offline_pwa_outbox"]
+        },
+        "recipientCount": {
+          "type": "number"
+        },
+        "authorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["restricted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["county", "constituency", "urgency", "taskforceLabel", "messageBody", "piiStripped", "senderAlias", "channel", "recipientCount", "authorId", "visibility", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only security audit trail tracking RBAC decisions, PII redaction, EXIF stripping, and SMS dispatches.",
+      "type": "object",
+      "properties": {
+        "actorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorRole": {
+          "type": "string",
+          "enum": ["field_monitor", "cso_partner", "policy_researcher", "public_visitor"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64
+        },
+        "targetCollection": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "safeguard", "warning"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorId", "actorRole", "action", "targetCollection", "targetId", "severity", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Public, non-PII user profiles and assigned roles."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Private PII (email, phone) strictly restricted to the profile owner or admin."
+    },
+    "/organizations/{orgId}": {
+      "schema": { "$ref": "#/entities/Organization" },
+      "description": "PeaceNet Kenya member NGOs, CBOs, and Inter-Faith Councils."
+    },
+    "/field_reports/{reportId}": {
+      "schema": { "$ref": "#/entities/FieldReport" },
+      "description": "SMS, USSD, and offline PWA early-warning field signals."
+    },
+    "/peace_map_events/{eventId}": {
+      "schema": { "$ref": "#/entities/PeaceMapEvent" },
+      "description": "Geolocated peace map events, mediation sessions, and verified accords."
+    },
+    "/coalition_projects/{projectId}": {
+      "schema": { "$ref": "#/entities/CoalitionProject" },
+      "description": "Multi-partner coalition projects across Kenyan counties."
+    },
+    "/inclusive_forums/{forumId}": {
+      "schema": { "$ref": "#/entities/InclusiveForum" },
+      "description": "Bilingual inclusive community forums and consensus syntheses."
+    },
+    "/sustainability_metrics/{metricId}": {
+      "schema": { "$ref": "#/entities/SustainabilityMetric" },
+      "description": "Longitudinal peace dividend and sustainability impact indicators."
+    },
+    "/collision_links/{linkId}": {
+      "schema": { "$ref": "#/entities/CollisionLink" },
+      "description": "Emergent Peace Service Operations linkages connecting platform modules."
+    },
+    "/collaboration_tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/CollaborationTask" },
+      "description": "Cross-module collaboration tasks generated by the Peace Service Operations Engine."
+    },
+    "/nerve_centre_alerts/{alertId}": {
+      "schema": { "$ref": "#/entities/NerveCentreAlert" },
+      "description": "SMS/USSD/offline Nerve Centre early-warning alerts with row-level GBV restriction."
+    },
+    "/gbv_vault_records/{recordId}": {
+      "schema": { "$ref": "#/entities/GbvVaultRecord" },
+      "description": "Owner-only encrypted GBV & gender-responsive security vault records."
+    },
+    "/sms_dispatches/{dispatchId}": {
+      "schema": { "$ref": "#/entities/SmsDispatch" },
+      "description": "Restricted outbound Africa's Talking SMS dispatch logs and delivery statuses."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Append-only security audit log entries."
+    }
+  }
+}
