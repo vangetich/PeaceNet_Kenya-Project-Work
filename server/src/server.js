@@ -34,6 +34,7 @@ import {
   syncRoutes,
 } from './routes/safeguardingRoutes.js';
 import mediaRoutes from './routes/mediaRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 dotenv.config();
 
@@ -101,6 +102,7 @@ app.get('/api/health', (_req, res) => {
     status: db.connected ? 'ok' : 'degraded',
     organization: 'PeaceNet Kenya (Peace and Development Network Trust)',
     stack: 'Hybrid MERN (MongoDB Atlas + Express + Socket.io + Next.js)',
+    nodeVersion: process.version,
     database: db,
     timestamp: new Date().toISOString(),
   });
@@ -126,6 +128,7 @@ app.use('/api/policy-briefs', policyBriefRoutes);
 app.use('/api/audit-logs', auditLogRoutes);
 app.use('/api/sync', syncRoutes);
 app.use('/api/media', mediaRoutes);
+app.use('/api/admin', adminRoutes);
 
 // 404 & Error Handlers
 app.use('/api/*', (_req, res) => {

@@ -48,6 +48,7 @@ export default function createNextConfig(phase: string): NextConfig {
         'audit-logs',
         'sync',
         'media',
+        'admin',
       ];
       return expressPrefixes.flatMap((prefix) => [
         {

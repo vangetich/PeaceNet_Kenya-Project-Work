@@ -2,6 +2,9 @@
   "name": "peacenet-kenya-fullstack",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "26.x"
+  },
   "scripts": {
     "install:all": "npm install && npm install --prefix server",
     "dev": "concurrently -n API,WEB -c green,cyan \"npm run dev:server\" \"npm run dev:client\"",
