@@ -496,8 +496,8 @@ export const PEACENET_SOCIAL_CHANNELS: SocialChannel[] = [
   {
     id: 'x',
     name: 'X (Twitter)',
-    handle: '@PeaceNetKenya',
-    url: 'https://x.com/PeaceNetKenya',
+    handle: '@PeaceNet_Kenya',
+    url: 'https://x.com/PeaceNet_Kenya',
     tagline: 'Real-time county peace advisories, early-warning updates & dialogue threads',
     description:
       'Follow rapid national updates from our Programme Officers, live county baraza highlights, and joint statements with Kenyan CSOs and inter-faith councils.',
@@ -547,7 +547,7 @@ export const PEACENET_SOCIAL_POSTS: SocialPost[] = [
   {
     id: 'soc_x_01',
     platform: 'x',
-    handle: '@PeaceNetKenya',
+    handle: '@PeaceNet_Kenya',
     publishedLabel: '2 hours ago · Nairobi / Baringo',
     county: 'Baringo',
     headline: 'Kerio Valley Elders & Women Water Committees ratify dry-season borehole timetable',
@@ -559,7 +559,7 @@ export const PEACENET_SOCIAL_POSTS: SocialPost[] = [
   {
     id: 'soc_x_02',
     platform: 'x',
-    handle: '@PeaceNetKenya',
+    handle: '@PeaceNet_Kenya',
     publishedLabel: 'Yesterday · Turkana',
     county: 'Turkana',
     headline: 'Loima cross-border livestock traders & youth scouts host inter-faith peace baraza',

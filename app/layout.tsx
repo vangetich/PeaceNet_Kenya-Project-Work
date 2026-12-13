@@ -28,6 +28,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
+    site: '@PeaceNet_Kenya',
     title: 'PeaceNet Kenya — Peace and Development Network Trust',
     description:
       'Peace Service Operations connecting Kenyan CSOs, CBOs, inter-faith peace actors, field monitors, and policy researchers.',

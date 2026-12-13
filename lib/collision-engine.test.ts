@@ -376,6 +376,9 @@ test('PeaceNet institutional directory covers all 8 Team departments and all 4 S
     PEACENET_SOCIAL_CHANNELS.map((c) => c.id),
     ['x', 'instagram', 'facebook', 'linkedin']
   );
+  const xChannel = PEACENET_SOCIAL_CHANNELS.find((c) => c.id === 'x');
+  assert.equal(xChannel?.url, 'https://x.com/PeaceNet_Kenya');
+  assert.equal(xChannel?.handle, '@PeaceNet_Kenya');
   for (const channel of PEACENET_SOCIAL_CHANNELS) {
     assert.ok(channel.url.startsWith('https://'), `${channel.name} must use https URL`);
     const posts = filterSocialPosts(PEACENET_SOCIAL_POSTS, channel.id);
